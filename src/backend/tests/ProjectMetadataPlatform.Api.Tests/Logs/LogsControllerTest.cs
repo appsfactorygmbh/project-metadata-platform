@@ -559,7 +559,7 @@ public class LogsControllerTest
             )
             .ThrowsAsync(new ProjectNotFoundException("answerToLifeTheUniverseAndEverything"));
 
-        _ = Assert.ThrowsAsync<ProjectNotFoundException>(() =>
+        _ = await Assert.ThrowsAsync<ProjectNotFoundException>(() =>
             _controller.Get(
                 null,
                 null,
