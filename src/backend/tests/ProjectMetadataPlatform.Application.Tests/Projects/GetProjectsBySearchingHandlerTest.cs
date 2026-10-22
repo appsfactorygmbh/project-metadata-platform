@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using MockQueryable;
 using Moq;
 using NUnit.Framework;
+using ProjectMetadataPlatform.Application.Helper.Models;
 using ProjectMetadataPlatform.Application.Interfaces;
 using ProjectMetadataPlatform.Application.Projects;
 using ProjectMetadataPlatform.Domain.Projects;
@@ -42,7 +43,7 @@ public class GetProjectsBySearchingHandlerTest
             .ReturnsAsync((IQueryable<Project> query, int? limit) => (query, null));
         var query = new GetAllProjectsQuery(null, "M", null, null);
         _ = _mockProjectRepo
-            .Setup(m => m.GetProjectsAsync(query))
+            .Setup(m => m.GetProjectsAsync(query, null))
             .ReturnsAsync(emptyProjectList.BuildMock());
 
         var result = await _handler.Handle(query, It.IsAny<CancellationToken>());
@@ -69,7 +70,7 @@ public class GetProjectsBySearchingHandlerTest
         var query = new GetAllProjectsQuery(null, "R", null, null);
 
         _ = _mockProjectRepo
-            .Setup(m => m.GetProjectsAsync(query))
+            .Setup(m => m.GetProjectsAsync(query, null))
             .ReturnsAsync(projectsResponseContent.BuildMock());
 
         var result = await _handler.Handle(query, It.IsAny<CancellationToken>());
@@ -103,7 +104,9 @@ public class GetProjectsBySearchingHandlerTest
             .Setup(a => a.PaginateWithAuthAsync(It.IsAny<IQueryable<Project>>(), It.IsAny<int?>()))
             .ReturnsAsync((IQueryable<Project> query, int? limit) => (query, null));
         _ = _mockProjectRepo
-            .Setup(m => m.GetProjectsAsync(It.IsAny<GetAllProjectsQuery>()))
+            .Setup(m =>
+                m.GetProjectsAsync(It.IsAny<GetAllProjectsQuery>(), It.IsAny<ProjectCursor?>())
+            )
             .ReturnsAsync(projectsResponseContent.BuildMock());
         var query = new GetAllProjectsQuery(null, "", null, null);
         var result = await _handler.Handle(query, It.IsAny<CancellationToken>());

@@ -939,6 +939,7 @@ public class LogRepositoryTest : TestsWithDatabase
 
         var exampleProject1 = new Project
         {
+            Id = 301,
             ProjectName = "Example Project",
             Slug = "example_project",
             ClientName = "Example Client",
@@ -953,7 +954,6 @@ public class LogRepositoryTest : TestsWithDatabase
             AuthorTokenId = null,
             AuthorName = "someUserName",
             TimeStamp = DateTimeOffset.UtcNow,
-            ProjectId = 302,
             Action = Action.UPDATED_PROJECT,
             Changes =
             [
