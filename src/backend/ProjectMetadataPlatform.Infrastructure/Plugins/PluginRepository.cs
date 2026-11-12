@@ -153,9 +153,16 @@ public class PluginRepository : RepositoryBase<Plugin>, IPluginRepository
     /// Gets all global plugins from the database.
     /// </summary>
     /// <returns>All global plugins</returns>
-    public async Task<IQueryable<Plugin>> GetGlobalPluginsAsync(PluginCursor? cursor)
+    public async Task<IQueryable<Plugin>> GetGlobalPluginsAsync(
+        bool? isArchived,
+        PluginCursor? cursor
+    )
     {
         var query = GetEverything();
+        if (isArchived != null)
+        {
+            query = query.Where(p => p.IsArchived == isArchived);
+        }
         if (cursor != null)
         {
             query = query.Where(p => p.PluginName.CompareTo(cursor.PluginName) > 0);
