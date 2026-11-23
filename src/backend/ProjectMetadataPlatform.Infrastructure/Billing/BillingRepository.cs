@@ -97,10 +97,15 @@ public class BillingRepository : RepositoryBase<GlobalBilling>, IBillingReposito
 
     /// <inheritdoc />
     public async Task<IQueryable<GlobalBilling>> GetAllGlobalBillingInformationAsync(
+        string? kind,
         BillingCursor? cursor
     )
     {
         var query = GetEverything();
+        if (kind != null)
+        {
+            query = query.Where(r => EF.Functions.ILike(r.BillingKind, $"%{kind.Trim()}%"));
+        }
         if (cursor != null)
         {
             query = query.Where(gb => gb.BillingKind.CompareTo(cursor.BillingKind) > 0);

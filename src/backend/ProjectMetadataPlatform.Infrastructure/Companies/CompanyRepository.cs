@@ -27,9 +27,13 @@ public class CompanyRepository : RepositoryBase<Company>, ICompanyRepository
     }
 
     /// <inheritdoc/>
-    public async Task<IQueryable<Company>> GetCompaniesAsync(CompanyCursor? cursor)
+    public async Task<IQueryable<Company>> GetCompaniesAsync(string? name, CompanyCursor? cursor)
     {
         var query = GetEverything();
+        if (name != null)
+        {
+            query = query.Where(r => EF.Functions.ILike(r.CompanyName, $"%{name.Trim()}%"));
+        }
         if (cursor != null)
         {
             query = query.Where(c => c.CompanyName.CompareTo(cursor.CompanyName) > 0);

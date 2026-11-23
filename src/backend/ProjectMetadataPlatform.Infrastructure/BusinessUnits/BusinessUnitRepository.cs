@@ -27,9 +27,16 @@ public class BusinessUnitRepository : RepositoryBase<BusinessUnit>, IBusinessUni
     }
 
     /// <inheritdoc/>
-    public async Task<IQueryable<BusinessUnit>> GetBusinessUnitsAsync(BusinessUnitCursor? cursor)
+    public async Task<IQueryable<BusinessUnit>> GetBusinessUnitsAsync(
+        string? name,
+        BusinessUnitCursor? cursor
+    )
     {
         var query = GetEverything();
+        if (name != null)
+        {
+            query = query.Where(r => EF.Functions.ILike(r.BusinessUnitName, $"%{name.Trim()}%"));
+        }
         if (cursor != null)
         {
             query = query.Where(bu => bu.BusinessUnitName.CompareTo(cursor.BusinessUnitName) > 0);
