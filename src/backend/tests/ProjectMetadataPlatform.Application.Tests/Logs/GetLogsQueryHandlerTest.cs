@@ -76,7 +76,7 @@ public class GetLogsQueryHandlerTest
             .Setup(a => a.PaginateWithAuthAsync(It.IsAny<IQueryable<Log>>(), It.IsAny<int?>()))
             .ReturnsAsync((IQueryable<Log> query, int? limit) => (query, null));
         _ = _mockLogsRepo
-            .Setup(r => r.GetAllLogs(null))
+            .Setup(r => r.GetAllLogs(null, null, null))
             .ReturnsAsync(new List<Log> { log, log2 }.BuildMock());
 
         var (result, cursor) = await _handler.Handle(
@@ -92,7 +92,7 @@ public class GetLogsQueryHandlerTest
             Assert.That(logList[1], Is.EqualTo(log2));
         });
 
-        _mockLogsRepo.Verify(r => r.GetAllLogs(null), Times.Once);
+        _mockLogsRepo.Verify(r => r.GetAllLogs(null, null, null), Times.Once);
     }
 
     [Test]
@@ -149,7 +149,7 @@ public class GetLogsQueryHandlerTest
             )
             .ReturnsAsync(true);
         _ = _mockLogsRepo
-            .Setup(r => r.GetAllLogs(null))
+            .Setup(r => r.GetAllLogs(null, null, null))
             .ReturnsAsync(new List<Log> { log, log2 }.BuildMock());
 
         var (result, cursor) = await _handler.Handle(
@@ -165,7 +165,7 @@ public class GetLogsQueryHandlerTest
             Assert.That(logList[1], Is.EqualTo(log2));
         });
 
-        _mockLogsRepo.Verify(r => r.GetAllLogs(null), Times.Once);
+        _mockLogsRepo.Verify(r => r.GetAllLogs(null, null, null), Times.Once);
     }
 
     [Test]
@@ -194,7 +194,7 @@ public class GetLogsQueryHandlerTest
             .Setup(a => a.PaginateWithAuthAsync(It.IsAny<IQueryable<Log>>(), It.IsAny<int?>()))
             .ReturnsAsync((IQueryable<Log> query, int? limit) => (query, null));
         _ = _mockLogsRepo
-            .Setup(r => r.GetLogsForProject(1, null))
+            .Setup(r => r.GetLogsForProject(1, null, null, null))
             .ReturnsAsync(new List<Log> { log }.BuildMock());
 
         var (result, cursor) = await _handler.Handle(
@@ -206,7 +206,7 @@ public class GetLogsQueryHandlerTest
         Assert.That(logList, Has.Count.EqualTo(1));
         Assert.That(logList[0], Is.EqualTo(log));
 
-        _mockLogsRepo.Verify(r => r.GetLogsForProject(1, null), Times.Once);
+        _mockLogsRepo.Verify(r => r.GetLogsForProject(1, null, null, null), Times.Once);
     }
 
     [Test]
@@ -276,7 +276,7 @@ public class GetLogsQueryHandlerTest
             .Setup(a => a.PaginateWithAuthAsync(It.IsAny<IQueryable<Log>>(), It.IsAny<int?>()))
             .ReturnsAsync((IQueryable<Log> query, int? limit) => (query, null));
         _ = _mockLogsRepo
-            .Setup(r => r.GetLogsForUser("Newton", null))
+            .Setup(r => r.GetLogsForUser("Newton", null, null, null))
             .ReturnsAsync(new List<Log> { log }.BuildMock());
 
         var (result, cursor) = await _handler.Handle(
@@ -288,7 +288,7 @@ public class GetLogsQueryHandlerTest
         Assert.That(logList, Has.Count.EqualTo(1));
         Assert.That(logList[0], Is.EqualTo(log));
 
-        _mockLogsRepo.Verify(r => r.GetLogsForUser("Newton", null), Times.Once);
+        _mockLogsRepo.Verify(r => r.GetLogsForUser("Newton", null, null, null), Times.Once);
     }
 
     [Test]
@@ -318,7 +318,7 @@ public class GetLogsQueryHandlerTest
             .Setup(a => a.PaginateWithAuthAsync(It.IsAny<IQueryable<Log>>(), It.IsAny<int?>()))
             .ReturnsAsync((IQueryable<Log> query, int? limit) => (query, null));
         _ = _mockLogsRepo
-            .Setup(r => r.GetLogsForGlobalPlugin(42, null))
+            .Setup(r => r.GetLogsForGlobalPlugin(42, null, null, null))
             .ReturnsAsync(new List<Log> { log }.BuildMock());
 
         var (result, cursor) = await _handler.Handle(
@@ -330,14 +330,21 @@ public class GetLogsQueryHandlerTest
         Assert.That(logList, Has.Count.EqualTo(1));
         Assert.That(logList[0], Is.EqualTo(log));
 
-        _mockLogsRepo.Verify(r => r.GetLogsForGlobalPlugin(42, null), Times.Once);
+        _mockLogsRepo.Verify(r => r.GetLogsForGlobalPlugin(42, null, null, null), Times.Once);
     }
 
     [Test]
     public async Task GetLogs_ThrowsExceptionWhenProjectNotFound_TestAsync()
     {
         _ = _mockLogsRepo
-            .Setup(m => m.GetLogsForProject(It.IsAny<int>(), It.IsAny<LogCursor?>()))
+            .Setup(m =>
+                m.GetLogsForProject(
+                    It.IsAny<int>(),
+                    It.IsAny<LogCursor?>(),
+                    It.IsAny<DateTimeOffset?>(),
+                    It.IsAny<DateTimeOffset?>()
+                )
+            )
             .ThrowsAsync(new InvalidOperationException());
         _ = _authorizationServiceMock
             .Setup(a =>
@@ -352,6 +359,6 @@ public class GetLogsQueryHandlerTest
             await _handler.Handle(request, It.IsAny<CancellationToken>())
         );
 
-        _mockLogsRepo.Verify(m => m.GetLogsForProject(404, null), Times.Once);
+        _mockLogsRepo.Verify(m => m.GetLogsForProject(404, null, null, null), Times.Once);
     }
 }

@@ -507,7 +507,12 @@ public class LogRepository : RepositoryBase<Log>, ILogRepository
     }
 
     ///  <inheritdoc />
-    public async Task<IQueryable<Log>> GetLogsForProject(int projectId, LogCursor? cursor)
+    public async Task<IQueryable<Log>> GetLogsForProject(
+        int projectId,
+        LogCursor? cursor,
+        DateTimeOffset? startDate,
+        DateTimeOffset? endDate
+    )
     {
         var res = _context
             .Logs.AsNoTracking()
@@ -516,6 +521,8 @@ public class LogRepository : RepositoryBase<Log>, ILogRepository
             .Include(l => l.Author)
             .Include(l => l.AuthorToken)
             .Where(log => log.ProjectId == projectId);
+
+        res = ApplyDateFilter(res, startDate, endDate);
         return ApplyCursorAndSort(res, cursor);
     }
 
@@ -584,11 +591,18 @@ public class LogRepository : RepositoryBase<Log>, ILogRepository
                 )
             );
 
+        res = ApplyDateFilter(res, startDate, endDate);
+
         return ApplyCursorAndSort(res, cursor);
     }
 
     ///  <inheritdoc />
-    public async Task<IQueryable<Log>> GetLogsForUser(string userId, LogCursor? cursor)
+    public async Task<IQueryable<Log>> GetLogsForUser(
+        string userId,
+        LogCursor? cursor,
+        DateTimeOffset? startDate,
+        DateTimeOffset? endDate
+    )
     {
         var res = _context
             .Logs.AsNoTracking()
@@ -597,11 +611,18 @@ public class LogRepository : RepositoryBase<Log>, ILogRepository
             .Include(l => l.AuthorToken)
             .Include(l => l.Author)
             .Where(log => log.AffectedUserId == userId);
+
+        res = ApplyDateFilter(res, startDate, endDate);
         return ApplyCursorAndSort(res, cursor);
     }
 
     ///  <inheritdoc />
-    public async Task<IQueryable<Log>> GetLogsForGlobalPlugin(int globalPluginId, LogCursor? cursor)
+    public async Task<IQueryable<Log>> GetLogsForGlobalPlugin(
+        int globalPluginId,
+        LogCursor? cursor,
+        DateTimeOffset? startDate,
+        DateTimeOffset? endDate
+    )
     {
         var res = _context
             .Logs.AsNoTracking()
@@ -610,13 +631,19 @@ public class LogRepository : RepositoryBase<Log>, ILogRepository
             .Include(l => l.Author)
             .Include(l => l.AuthorToken)
             .Where(log => log.GlobalPluginId == globalPluginId);
+
+        res = ApplyDateFilter(res, startDate, endDate);
         return ApplyCursorAndSort(res, cursor);
     }
 
     ///  <inheritdoc />
-    public async Task<IQueryable<Log>> GetAllLogs(LogCursor? cursor)
+    public async Task<IQueryable<Log>> GetAllLogs(
+        LogCursor? cursor,
+        DateTimeOffset? startDate,
+        DateTimeOffset? endDate
+    )
     {
-        var res = GetEverything()
+        IQueryable<Log> res = GetEverything()
             .Include(log => log.Project)
             .Include(log => log.Team)
             .Include(log => log.AffectedToken)
@@ -627,6 +654,8 @@ public class LogRepository : RepositoryBase<Log>, ILogRepository
             .Include(log => log.Author)
             .Include(l => l.AuthorToken)
             .Include(log => log.Changes);
+
+        res = ApplyDateFilter(res, startDate, endDate);
         return ApplyCursorAndSort(res, cursor);
     }
 
@@ -641,5 +670,26 @@ public class LogRepository : RepositoryBase<Log>, ILogRepository
         }
 
         return query.OrderByDescending(l => l.TimeStamp).ThenByDescending(l => l.Id);
+    }
+
+    private static IQueryable<Log> ApplyDateFilter(
+        IQueryable<Log> query,
+        DateTimeOffset? startDate,
+        DateTimeOffset? endDate
+    )
+    {
+        if (startDate.HasValue)
+        {
+            var startUtc = startDate.Value.ToUniversalTime();
+            query = query.Where(l => l.TimeStamp >= startUtc);
+        }
+
+        if (endDate.HasValue)
+        {
+            var endUtc = endDate.Value.ToUniversalTime();
+            query = query.Where(l => l.TimeStamp <= endUtc);
+        }
+
+        return query;
     }
 }
