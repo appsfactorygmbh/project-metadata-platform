@@ -152,8 +152,15 @@ public interface ILogRepository
     /// </summary>
     /// <param name="projectId">The unique identifier of the project.</param>
     /// <param name="cursor">Optional Cursor for pagination</param>
+    /// <param name="startDate">Optional Startdate for filtering logs.</param>
+    /// <param name="endDate">Optional Enddate for filtering logs.</param>
     /// <returns>A list of logs associated with the specified project.</returns>
-    Task<IQueryable<Log>> GetLogsForProject(int projectId, LogCursor? cursor);
+    Task<IQueryable<Log>> GetLogsForProject(
+        int projectId,
+        LogCursor? cursor,
+        DateTimeOffset? startDate,
+        DateTimeOffset? endDate
+    );
 
     /// <summary>
     /// Retrieves logs that match the specified search term.
@@ -175,20 +182,38 @@ public interface ILogRepository
     /// </summary>
     /// <param name="userId">The unique identifier of the user.</param>
     /// <param name="cursor">Optional Cursor for pagination.</param>
+    /// <param name="startDate">Optional Startdate for filtering logs.</param>
+    /// <param name="endDate">Optional Enddate for filtering logs.</param>
     /// <returns> A list of logs associated with the specified user.</returns>
-    Task<IQueryable<Log>> GetLogsForUser(string userId, LogCursor? cursor);
+    Task<IQueryable<Log>> GetLogsForUser(
+        string userId,
+        LogCursor? cursor,
+        DateTimeOffset? startDate,
+        DateTimeOffset? endDate
+    );
 
     /// <summary>
     /// Retrieves the logs for a specific project.
     /// </summary>
     /// <param name="globalPluginId">The unique identifier of the global plugin.</param>
     /// <param name="cursor">Optional Cursor for pagination.</param>
+    /// <param name="startDate">Optional Startdate for filtering logs.</param>
+    /// <param name="endDate">Optional Enddate for filtering logs.</param>
     /// <returns> A list of logs associated with the specified global plugin.</returns>
-    Task<IQueryable<Log>> GetLogsForGlobalPlugin(int globalPluginId, LogCursor? cursor);
+    Task<IQueryable<Log>> GetLogsForGlobalPlugin(
+        int globalPluginId,
+        LogCursor? cursor,
+        DateTimeOffset? startDate,
+        DateTimeOffset? endDate
+    );
 
     /// <summary>
     /// Retrieves all logs from the database.
     /// </summary>
     /// <returns>A list of all logs, sorted by timestamp.</returns>
-    Task<IQueryable<Log>> GetAllLogs(LogCursor? cursor);
+    Task<IQueryable<Log>> GetAllLogs(
+        LogCursor? cursor,
+        DateTimeOffset? startDate,
+        DateTimeOffset? endDate
+    );
 }

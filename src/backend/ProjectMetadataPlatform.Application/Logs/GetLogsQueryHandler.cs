@@ -43,7 +43,9 @@ public class GetLogsQueryHandler : IRequestHandler<GetLogsQuery, (IEnumerable<Lo
         {
             { ProjectId: { } projectId } => await _logRepository.GetLogsForProject(
                 projectId,
-                request.Cursor
+                request.Cursor,
+                request.StartDate,
+                request.EndDate
             ),
             { Search: { } search } => await _logRepository.GetLogsWithSearch(
                 search,
@@ -51,12 +53,23 @@ public class GetLogsQueryHandler : IRequestHandler<GetLogsQuery, (IEnumerable<Lo
                 request.EndDate,
                 request.Cursor
             ),
-            { UserId: { } userId } => await _logRepository.GetLogsForUser(userId, request.Cursor),
+            { UserId: { } userId } => await _logRepository.GetLogsForUser(
+                userId,
+                request.Cursor,
+                request.StartDate,
+                request.EndDate
+            ),
             { GlobalPluginId: { } globalPluginId } => await _logRepository.GetLogsForGlobalPlugin(
                 globalPluginId,
-                request.Cursor
+                request.Cursor,
+                request.StartDate,
+                request.EndDate
             ),
-            _ => await _logRepository.GetAllLogs(request.Cursor),
+            _ => await _logRepository.GetAllLogs(
+                request.Cursor,
+                request.StartDate,
+                request.EndDate
+            ),
         };
         var (paginatedLogs, lastLog) = await _paginationHelper.PaginateWithAuthAsync(
             logs,

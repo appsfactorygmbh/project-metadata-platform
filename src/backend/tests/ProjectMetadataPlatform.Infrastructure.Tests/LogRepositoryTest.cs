@@ -801,7 +801,7 @@ public class LogRepositoryTest : TestsWithDatabase
         _ = await _context.SaveChangesAsync();
 
         var logs = await (
-            await _loggingRepository.GetLogsForProject(exampleProject.Id, null)
+            await _loggingRepository.GetLogsForProject(exampleProject.Id, null, null, null)
         ).ToListAsync();
 
         Assert.That(logs, Has.Count.EqualTo(1));
@@ -833,7 +833,9 @@ public class LogRepositoryTest : TestsWithDatabase
         _ = await _context.Projects.AddAsync(exampleProject);
         _ = await _context.SaveChangesAsync();
 
-        var logs = await (await _loggingRepository.GetLogsForProject(301, null)).ToListAsync();
+        var logs = await (
+            await _loggingRepository.GetLogsForProject(301, null, null, null)
+        ).ToListAsync();
         ;
 
         Assert.That(logs, Has.Count.EqualTo(0));
@@ -905,7 +907,7 @@ public class LogRepositoryTest : TestsWithDatabase
         _ = await _context.Projects.AddAsync(exampleProject2);
         _ = await _context.SaveChangesAsync();
 
-        var logs = await (await _loggingRepository.GetAllLogs(null)).ToListAsync();
+        var logs = await (await _loggingRepository.GetAllLogs(null, null, null)).ToListAsync();
 
         Assert.That(logs, Has.Count.EqualTo(2));
     }
@@ -978,8 +980,104 @@ public class LogRepositoryTest : TestsWithDatabase
 
         var logs = await (
             await _loggingRepository.GetAllLogs(
-                new LogCursor(exampleLog2.TimeStamp, exampleLog2.Id)
+                new LogCursor(exampleLog2.TimeStamp, exampleLog2.Id),
+                null,
+                null
             )
+        ).ToListAsync();
+
+        Assert.That(logs, Has.Count.EqualTo(1));
+    }
+
+    [Test]
+    public async Task GetAllLogs_DoesntReturnTimeFiltered_Test()
+    {
+        _context.Companies.Add(new Company { Id = 1, CompanyName = "A" });
+        _ = await _context.SaveChangesAsync();
+        var time = DateTimeOffset.UtcNow;
+        var exampleLog1 = new Log
+        {
+            Id = 1,
+            AuthorId = null,
+            AuthorTokenId = null,
+            AuthorName = "camo",
+            TimeStamp = time.AddMinutes(-50),
+            ProjectId = 301,
+            Action = Action.ADDED_PROJECT,
+            Changes =
+            [
+                new LogChange
+                {
+                    OldValue = "",
+                    NewValue = "Example Project",
+                    Property = "ProjectName",
+                },
+            ],
+        };
+
+        var exampleProject1 = new Project
+        {
+            ProjectName = "Example Project",
+            Slug = "example_project",
+            ClientName = "Example Client",
+            Logs = [exampleLog1],
+            CompanyId = 1,
+        };
+
+        var exampleLog2 = new Log
+        {
+            Id = 2,
+            AuthorId = null,
+            AuthorTokenId = null,
+            AuthorName = "someUserName",
+            TimeStamp = time,
+            ProjectId = 302,
+            Action = Action.UPDATED_PROJECT,
+            Changes =
+            [
+                new LogChange
+                {
+                    OldValue = "Example Project",
+                    NewValue = "Another Project",
+                    Property = "ProjectName",
+                },
+            ],
+        };
+
+        var exampleLog3 = new Log
+        {
+            Id = 3,
+            AuthorId = null,
+            AuthorTokenId = null,
+            AuthorName = "someUserName",
+            TimeStamp = time.AddMinutes(50),
+            ProjectId = 302,
+            Action = Action.UPDATED_PROJECT,
+            Changes =
+            [
+                new LogChange
+                {
+                    OldValue = "Example Project",
+                    NewValue = "Another Project",
+                    Property = "ProjectName",
+                },
+            ],
+        };
+
+        var exampleProject2 = new Project
+        {
+            ProjectName = "Another Project",
+            Slug = "another_project",
+            ClientName = "Example Client",
+            Logs = [exampleLog2, exampleLog3],
+            CompanyId = 1,
+        };
+        _ = await _context.Projects.AddAsync(exampleProject1);
+        _ = await _context.Projects.AddAsync(exampleProject2);
+        _ = await _context.SaveChangesAsync();
+
+        var logs = await (
+            await _loggingRepository.GetAllLogs(null, time, time.AddMinutes(10))
         ).ToListAsync();
 
         Assert.That(logs, Has.Count.EqualTo(1));
@@ -1210,7 +1308,9 @@ public class LogRepositoryTest : TestsWithDatabase
         _ = await _context.Logs.AddAsync(exampleLog2);
         _ = await _context.SaveChangesAsync();
 
-        var logs = await (await _loggingRepository.GetLogsForUser("Newton", null)).ToListAsync();
+        var logs = await (
+            await _loggingRepository.GetLogsForUser("Newton", null, null, null)
+        ).ToListAsync();
 
         Assert.That(logs, Has.Count.EqualTo(1));
 
@@ -1280,7 +1380,9 @@ public class LogRepositoryTest : TestsWithDatabase
         _ = await _context.Logs.AddAsync(exampleLog2);
         _ = await _context.SaveChangesAsync();
 
-        var logs = await (await _loggingRepository.GetLogsForGlobalPlugin(42, null)).ToListAsync();
+        var logs = await (
+            await _loggingRepository.GetLogsForGlobalPlugin(42, null, null, null)
+        ).ToListAsync();
 
         Assert.That(logs, Has.Count.EqualTo(1));
 
