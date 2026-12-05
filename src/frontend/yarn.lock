@@ -14215,11 +14215,11 @@ __metadata:
   linkType: hard
 
 "systeminformation@npm:^5.33.16":
-  version: 5.33.22
-  resolution: "systeminformation@npm:5.33.22"
+  version: 5.33.32
+  resolution: "systeminformation@npm:5.33.32"
   bin:
     systeminformation: lib/cli.js
-  checksum: 10c0/4c76a1e3cea3626b71817aded4293f8e84faf36c37ce4672425c93918dcd09e61a5da14dec14d367de6b0e2afef6b8bbf87e3e7a1ebc8e31c119a83c34b53431
+  checksum: 10c0/46ec784c98c7ca7c8a267ca335ec38848332179ecc3633b107637771e1c6c372cdec89c59bc3b90ab12ee3b9b5b46cda9f1b01a7691bee872c3dc1b11bed86e2
   conditions: (os=darwin | os=linux | os=win32 | os=freebsd | os=openbsd | os=netbsd | os=sunos | os=android)
   languageName: node
   linkType: hard
