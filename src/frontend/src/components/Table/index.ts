@@ -1,5 +1,9 @@
 import SearchableTable from './SearchableTable.vue';
-import type { SearchableColumn } from './SearchableTableTypes';
+import {
+  type SearchableColumn,
+  createPaginatedFilter,
+} from './SearchableTableTypes';
 
 export { SearchableTable };
 export type { SearchableColumn };
+export { createPaginatedFilter };

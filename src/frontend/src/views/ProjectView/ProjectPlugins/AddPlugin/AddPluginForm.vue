@@ -1,19 +1,15 @@
 <script setup lang="ts">
   import { type FormStore, type FormSubmitType } from '@/components/Form';
   import { App } from 'ant-design-vue';
-  import { onBeforeMount, reactive, ref, toRaw } from 'vue';
-  import type { FormInstance, SelectProps } from 'ant-design-vue';
+  import { reactive, ref, toRaw } from 'vue';
+  import type { FormInstance } from 'ant-design-vue';
   import type { CreatePluginModel, PluginModel } from '@/models/Plugin';
-  import type {
-    DefaultOptionType,
-    SelectValue,
-  } from 'ant-design-vue/lib/select';
   import type { RulesObject } from '@/components/Form/types';
   import type { AddPluginFormData } from './AddPluginFormData.ts';
   import { useGlobalPluginStore } from '@/store/GlobalPluginStore.ts';
   import { useLocalLogStore, usePluginStore, useProjectStore } from '@/store';
-  import { isUniqueUrl } from '@/utils/form/userValidation.ts';
   import type { GlobalPluginModel } from '@/models/GlobalPlugin';
+  import type { PaginatedFetchParams } from '@/utils/hooks/usePaginatedSelect';
 
   const { formStore, initialValues } = defineProps<{
     formStore: FormStore;
@@ -24,23 +20,41 @@
   const pluginStore = usePluginStore();
   const projectStore = useProjectStore();
   const logStore = useLocalLogStore();
-  const options = ref<SelectProps['options']>([]);
   const emit = defineEmits(['addedPlugin']);
   const formRef = ref<FormInstance>();
 
-  onBeforeMount(async () => {
-    await globalPluginStore?.fetchAll();
-    options.value = toRaw(globalPluginStore?.getGlobalPlugins)
-      ?.filter((plugin) => !plugin.isArchived)
-      .map((plugin: GlobalPluginModel) => {
-        return {
-          value: plugin.pluginName,
-          label: plugin.pluginName,
-        };
-      });
-  });
+  const pluginsByName = new Map<string, GlobalPluginModel>();
 
-  function findMatchingGlobalPlugin(url: string): string | null {
+  const fetchGlobalPluginPage = async (params?: PaginatedFetchParams) => {
+    const res = await globalPluginStore.fetchPage({
+      ...params,
+      isArchived: false,
+    });
+    for (const plugin of res.resources ?? []) {
+      pluginsByName.set(plugin.pluginName, plugin);
+    }
+    return res;
+  };
+
+  function matchHostnameInCache(hostname: string): string | null {
+    for (const plugin of pluginsByName.values()) {
+      const pluginUrl = plugin.baseUrl
+        ? plugin.baseUrl
+            .toLowerCase()
+            .split(/[./]/)
+            .filter(
+              (part) => part !== 'www' && !part.startsWith('http') && part,
+            )
+            .join('.')
+        : '';
+      if (pluginUrl === hostname) {
+        return plugin.pluginName;
+      }
+    }
+    return null;
+  }
+
+  async function findMatchingGlobalPlugin(url: string): Promise<string | null> {
     try {
       if (!url.startsWith('http://') && !url.startsWith('https://')) {
         url = 'https://' + url;
@@ -52,42 +66,34 @@
         .filter((part) => part !== 'www')
         .join('.');
 
-      const pluginNames = new Map(
-        globalPluginStore?.getGlobalPlugins.map((plugin) => {
-          const pluginUrl = plugin.baseUrl
-            ? plugin.baseUrl
-                .toLowerCase()
-                .split(/[./]/)
-                .filter(
-                  (part) => part !== 'www' && !part.startsWith('http') && part,
-                )
-                .join('.')
-            : '';
-          return [pluginUrl, plugin.pluginName];
-        }),
-      );
+      const cachedMatch = matchHostnameInCache(hostname);
+      if (cachedMatch) return cachedMatch;
 
-      if (pluginNames.has(hostname)) {
-        const result = pluginNames.get(hostname) ?? null;
-        return result;
-      } else return null;
-    } catch (error) {
-      notification.error({
-        message: 'Error!',
-        description: (error as Error).message ?? 'An error occurred.',
-      });
-      console.error('Invalid URL provided:', error);
+      let cursor: string | null | undefined = undefined;
+      do {
+        const page = await fetchGlobalPluginPage({ cursor });
+        const match = matchHostnameInCache(hostname);
+        if (match) return match;
+        cursor = page.cursor;
+      } while (cursor);
+
+      return null;
+    } catch {
       return null;
     }
   }
 
   const onSubmit: FormSubmitType = async (fields) => {
     try {
-      const pluginNumber: number | undefined =
-        globalPluginStore?.getGlobalPlugins.find(
-          (plugin) => plugin.pluginName === toRaw(fields).globalPlugin,
-        )?.id;
-      if (pluginNumber === undefined) {
+      const selectedName = toRaw(fields).globalPlugin;
+      let selectedPlugin = pluginsByName.get(selectedName);
+      if (!selectedPlugin && selectedName) {
+        const res = await fetchGlobalPluginPage({ name: selectedName });
+        selectedPlugin = res.resources?.find(
+          (plugin) => plugin.pluginName === selectedName,
+        );
+      }
+      if (selectedPlugin === undefined) {
         return;
       }
       const projectId = projectStore.getProject?.id;
@@ -95,7 +101,7 @@
         throw new Error('No active project found.');
       }
       const pluginDef: CreatePluginModel = {
-        pluginId: pluginNumber,
+        pluginId: selectedPlugin.id,
         displayName: toRaw(fields).pluginName,
         url: toRaw(fields).pluginUrl,
       };
@@ -110,6 +116,7 @@
       console.error('error while adding a new project plugin', error);
     }
   };
+
   const dynamicValidateForm = reactive<AddPluginFormData>(initialValues);
 
   const rulesRef = reactive<RulesObject<AddPluginFormData>>({
@@ -121,15 +128,7 @@
         type: 'string',
       },
     ],
-    pluginUrl: [
-      {
-        required: true,
-        message: 'Please insert a unique url.',
-        validator: isUniqueUrl,
-        trigger: 'change',
-        type: 'string',
-      },
-    ],
+    pluginUrl: [],
     globalPlugin: [
       {
         required: true,
@@ -145,14 +144,14 @@
     ],
   });
 
-  const handleUrlChange = (url: string | undefined) => {
+  const handleUrlChange = async (url: string | undefined) => {
     if (url && dynamicValidateForm.globalPlugin === '') {
-      const matchingPluginName = findMatchingGlobalPlugin(url);
-      if (matchingPluginName) {
+      const matchingPluginName = await findMatchingGlobalPlugin(url);
+      if (matchingPluginName && dynamicValidateForm.globalPlugin === '') {
         dynamicValidateForm.globalPlugin = matchingPluginName;
         dynamicValidateForm.inputsDisabled = false;
         handleChange(matchingPluginName);
-      } else dynamicValidateForm.globalPlugin = '';
+      }
     }
   };
 
@@ -162,30 +161,19 @@
     );
   };
 
-  const handleChange = (value: SelectValue) => {
+  const handleChange = (value: string | string[] | null | undefined) => {
+    if (typeof value !== 'string' || !value) {
+      dynamicValidateForm.inputsDisabled = true;
+      return;
+    }
+
     dynamicValidateForm.inputsDisabled = false;
 
-    const globalPlugin = value as string;
-
-    //sets the plugin name to the global plugin name if it is not already used
-    if (!isGlobalPluginAlreadyUsed(globalPlugin)) {
-      dynamicValidateForm.pluginName = globalPlugin;
+    if (!isGlobalPluginAlreadyUsed(value)) {
+      dynamicValidateForm.pluginName = value;
     } else {
       dynamicValidateForm.pluginName = '';
     }
-  };
-
-  const filterOption = (input: string, option?: DefaultOptionType) => {
-    if (!option || option.value == null) {
-      return false;
-    }
-    return (
-      option.value
-        .valueOf()
-        .toString()
-        .toLowerCase()
-        .indexOf(input.toLowerCase()) >= 0
-    );
   };
 
   formStore.setOnSubmit(onSubmit);
@@ -210,15 +198,19 @@
       :rules="[{ required: true, whitespace: true }]"
       class="column"
     >
-      <a-select
+      <PaginatedSelect
         id="inputAddPluginPluginSelect"
         v-model:value="dynamicValidateForm.globalPlugin"
         class="inputField"
-        show-search
         placeholder="Select a global Plugin"
-        :options="options"
-        :filter-option="filterOption"
-        @change="handleChange"
+        :fetch-page="fetchGlobalPluginPage"
+        :map-option="
+          (plugin: GlobalPluginModel) => ({
+            label: plugin.pluginName,
+            value: plugin.pluginName,
+          })
+        "
+        @update:value="handleChange"
       />
     </a-form-item>
     <a-form-item name="pluginName" class="column" :rules="rulesRef.pluginName">

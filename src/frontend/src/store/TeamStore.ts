@@ -18,6 +18,7 @@ type StoreState = {
   cursor: string | null;
   isFetchingMore: boolean;
   limit: number | undefined;
+  searchQuery: string;
 };
 
 type StoreGetters = {
@@ -30,11 +31,18 @@ type StoreGetters = {
   getIsLoadingTeam: () => boolean;
   getCursor: () => string | null;
   getIsFetchingMore: () => boolean;
+  getSearchQuery: () => string;
 };
 
 type StoreActions = {
   refreshAuth: () => void;
+  setSearchQuery: (query: string) => void;
   fetchAll: (reset?: boolean) => Promise<void>;
+  fetchPage: (params?: {
+    name?: string;
+    cursor?: string | null;
+    limit?: number;
+  }) => Promise<TeamListModel>;
   setCursor: (cursor: string | null) => void;
   setFetchingMore: (status: boolean) => void;
   fetch: (teamId: number) => Promise<void>;
@@ -64,6 +72,7 @@ export const useTeamStore = (pinia: Pinia = piniaInstance): Store => {
         isLoadingTeams: false,
         isLoadingTeam: false,
         cursor: null,
+        searchQuery: '',
         isFetchingMore: false,
         limit: Number(import.meta.env.VITE_LIST_PAGINATION_LIMIT) || undefined,
       },
@@ -96,6 +105,9 @@ export const useTeamStore = (pinia: Pinia = piniaInstance): Store => {
         getIsFetchingMore(): boolean {
           return this.isFetchingMore;
         },
+        getSearchQuery(): string {
+          return this.searchQuery;
+        },
       },
 
       actions: {
@@ -125,6 +137,9 @@ export const useTeamStore = (pinia: Pinia = piniaInstance): Store => {
         },
         setFetchingMore(status: boolean) {
           this.isFetchingMore = status;
+        },
+        setSearchQuery(query: string) {
+          this.searchQuery = query;
         },
         async create(teamCreate: CreateTeamModel): Promise<number> {
           try {
@@ -159,8 +174,14 @@ export const useTeamStore = (pinia: Pinia = piniaInstance): Store => {
               this.setFetchingMore(true);
             }
 
-            const payload: { limit: number | undefined; cursor?: string } = {
+            const trimmedSearch = this.searchQuery.trim();
+            const payload: {
+              limit: number | undefined;
+              cursor?: string;
+              name?: string;
+            } = {
               limit: this.limit,
+              ...(trimmedSearch ? { search: trimmedSearch } : {}),
             };
 
             if (!reset && this.cursor) {
@@ -184,6 +205,18 @@ export const useTeamStore = (pinia: Pinia = piniaInstance): Store => {
             this.setLoadingTeams(false);
             this.setFetchingMore(false);
           }
+        },
+        async fetchPage(params?: {
+          name?: string;
+          cursor?: string | null;
+          limit?: number;
+        }): Promise<TeamListModel> {
+          const trimmedSearch = params?.name?.trim();
+          return this.callApi('teamsGet', {
+            limit: params?.limit ?? this.limit,
+            ...(trimmedSearch ? { search: trimmedSearch } : {}),
+            ...(params?.cursor ? { cursor: params.cursor } : {}),
+          });
         },
         async delete(teamId: number): Promise<void> {
           try {

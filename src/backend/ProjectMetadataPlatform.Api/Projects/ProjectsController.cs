@@ -50,7 +50,7 @@ public class ProjectsController : ControllerBase
     [ProducesResponseType(typeof(GetListResponse<GetProjectResponse>), StatusCodes.Status200OK)]
     public async Task<ActionResult<GetListResponse<GetProjectResponse>>> Get(
         [FromQuery] ProjectFilterRequest? request,
-        string? search = " ",
+        string? search = null,
         [FromQuery] int? limit = null,
         [FromQuery] string? cursor = null
     )

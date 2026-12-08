@@ -67,8 +67,7 @@ public class GetAllProjectsQueryHandler
                     request.Request?.SortAttribute switch
                     {
                         ProjectSortCharacteristic.ProjectName => lastProject.ProjectName,
-                        ProjectSortCharacteristic.Company =>
-                            throw new System.NotImplementedException(),
+                        ProjectSortCharacteristic.Company => lastProject.Company?.CompanyName ?? "",
                         ProjectSortCharacteristic.BusinessUnit => lastProject
                             .Team
                             ?.BusinessUnit

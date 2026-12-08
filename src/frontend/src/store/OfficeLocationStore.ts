@@ -14,7 +14,7 @@ import type { ResourceActions } from '@/models/utils';
 type StoreState = {
   officeLocations: OfficeLocationModel[];
   officeLocation: OfficeLocationModel | undefined;
-
+  searchQuery: string;
   isLoadingOfficeLocation: boolean;
   isLoadingOfficeLocations: boolean;
   cursor: string | null;
@@ -31,11 +31,18 @@ type StoreGetters = {
   getIsLoadingOfficeLocation: () => boolean;
   getCursor: () => string | null;
   getIsFetchingMore: () => boolean;
+  getSearchQuery: () => string;
 };
 
 type StoreActions = {
   refreshAuth: () => void;
+  setSearchQuery: (query: string) => void;
   fetchAll: (reset?: boolean) => Promise<void>;
+  fetchPage: (params?: {
+    name?: string;
+    cursor?: string | null;
+    limit?: number;
+  }) => Promise<OfficeLocationListModel>;
   setCursor: (cursor: string | null) => void;
   setFetchingMore: (status: boolean) => void;
   fetch: (officeLocationId: number) => Promise<void>;
@@ -68,7 +75,7 @@ export const useOfficeLocationStore = (pinia: Pinia = piniaInstance): Store => {
       state: {
         officeLocations: [],
         officeLocation: undefined,
-
+        searchQuery: '',
         isLoadingOfficeLocations: false,
         isLoadingOfficeLocation: false,
         cursor: null,
@@ -102,6 +109,9 @@ export const useOfficeLocationStore = (pinia: Pinia = piniaInstance): Store => {
         },
         getIsFetchingMore(): boolean {
           return this.isFetchingMore;
+        },
+        getSearchQuery(): string {
+          return this.searchQuery;
         },
       },
 
@@ -137,6 +147,10 @@ export const useOfficeLocationStore = (pinia: Pinia = piniaInstance): Store => {
         setFetchingMore(status: boolean) {
           this.isFetchingMore = status;
         },
+        setSearchQuery(query: string) {
+          this.searchQuery = query;
+        },
+
         async create(
           officeLocationCreate: CreateOfficeLocationModel,
         ): Promise<number> {
@@ -174,8 +188,14 @@ export const useOfficeLocationStore = (pinia: Pinia = piniaInstance): Store => {
               this.setFetchingMore(true);
             }
 
-            const payload: { limit: number | undefined; cursor?: string } = {
+            const trimmedName = this.searchQuery.trim();
+            const payload: {
+              limit: number | undefined;
+              cursor?: string;
+              name?: string;
+            } = {
               limit: this.limit,
+              ...(trimmedName ? { name: trimmedName } : {}),
             };
 
             if (!reset && this.cursor) {
@@ -200,6 +220,18 @@ export const useOfficeLocationStore = (pinia: Pinia = piniaInstance): Store => {
             this.setLoadingOfficeLocations(false);
             this.setFetchingMore(false);
           }
+        },
+        async fetchPage(params?: {
+          name?: string;
+          cursor?: string | null;
+          limit?: number;
+        }): Promise<OfficeLocationListModel> {
+          const trimmedName = params?.name?.trim();
+          return this.callApi('officeLocationsGet', {
+            limit: params?.limit ?? this.limit,
+            ...(trimmedName ? { name: trimmedName } : {}),
+            ...(params?.cursor ? { cursor: params.cursor } : {}),
+          });
         },
         async delete(officeLocationId: number): Promise<void> {
           try {

@@ -4,7 +4,6 @@
   import { reactive, toRaw } from 'vue';
   import type { RulesObject } from '@/components/Form/types';
   import type { CreateCompanyFormData } from './CreateCompanyFormData.ts';
-  import { CreateIsUniqueCompanyName } from '@/utils/form/userValidation.ts';
   import type { CreateCompanyModel } from '@/models/Company/CreateCompanyModel.ts';
   import type { CompanyStore } from '@/store/CompanyStore.ts';
 
@@ -47,15 +46,7 @@
   const dynamicValidateForm = reactive<CreateCompanyFormData>(initialValues);
 
   const rulesRef = reactive<RulesObject<CreateCompanyFormData>>({
-    companyName: [
-      {
-        required: true,
-        message: 'Please insert an unique company name.',
-        validator: CreateIsUniqueCompanyName(companyStore),
-        trigger: 'change',
-        type: 'string',
-      },
-    ],
+    companyName: [],
     inputsDisabled: [
       {
         required: false,

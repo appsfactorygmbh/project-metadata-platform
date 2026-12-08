@@ -18,8 +18,6 @@
   import { useEditing, useThemeToken } from '@/utils/hooks';
 
   import { ResourceActions } from '@/models/utils';
-  import type { Rule } from 'ant-design-vue/es/form';
-  import type { CompanyModel } from '@/models/Company';
   import { App } from 'ant-design-vue';
 
   const { notification } = App.useApp();
@@ -229,33 +227,6 @@
   const openCancelModal = () => {
     isCancelModalOpen.value = true;
   };
-
-  const isUniqueCompanyName = (_rule: Rule, name: string) => {
-    const companies: CompanyModel[] = companyStore.getCompanies;
-    const currentCompany: CompanyModel | undefined = companyStore.getCompany;
-    if (!currentCompany) {
-      return Promise.reject(new Error('Current company undefined'));
-    }
-    if (
-      companies?.every(
-        (company) =>
-          company.companyName !== name || name === currentCompany.companyName,
-      )
-    ) {
-      return Promise.resolve();
-    }
-    return Promise.reject(new Error('This company name is already in use.'));
-  };
-
-  const companyNameRules: Rule[] = [
-    {
-      required: true,
-      message: 'Please insert an unique company name.',
-      validator: isUniqueCompanyName,
-      trigger: 'change',
-      type: 'string',
-    },
-  ];
 </script>
 <template>
   <ConfirmationDialog
@@ -294,7 +265,6 @@
             v-model:value="formData.companyName"
             :placeholder="company?.companyName ?? ''"
             attribute-name="companyName"
-            :rules="companyNameRules"
           />
         </EditableTextField>
       </a-flex>

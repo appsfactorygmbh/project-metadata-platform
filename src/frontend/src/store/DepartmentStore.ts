@@ -20,6 +20,7 @@ type StoreState = {
   cursor: string | null;
   isFetchingMore: boolean;
   limit: number | undefined;
+  searchQuery: string;
 };
 
 type StoreGetters = {
@@ -31,11 +32,18 @@ type StoreGetters = {
   getIsLoadingDepartment: () => boolean;
   getCursor: () => string | null;
   getIsFetchingMore: () => boolean;
+  getSearchQuery: () => string;
 };
 
 type StoreActions = {
   refreshAuth: () => void;
+  setSearchQuery: (query: string) => void;
   fetchAll: (reset?: boolean) => Promise<void>;
+  fetchPage: (params?: {
+    name?: string;
+    cursor?: string | null;
+    limit?: number;
+  }) => Promise<DepartmentListModel>;
   setCursor: (cursor: string | null) => void;
   setFetchingMore: (status: boolean) => void;
   fetch: (departmentId: number) => Promise<void>;
@@ -63,7 +71,7 @@ export const useDepartmentStore = (pinia: Pinia = piniaInstance): Store => {
       state: {
         departments: [],
         department: undefined,
-
+        searchQuery: '',
         isLoadingDepartments: false,
         isLoadingDepartment: false,
         cursor: null,
@@ -98,6 +106,9 @@ export const useDepartmentStore = (pinia: Pinia = piniaInstance): Store => {
         getIsFetchingMore(): boolean {
           return this.isFetchingMore;
         },
+        getSearchQuery(): string {
+          return this.searchQuery;
+        },
       },
 
       actions: {
@@ -130,6 +141,9 @@ export const useDepartmentStore = (pinia: Pinia = piniaInstance): Store => {
         },
         setDepartment(department: DepartmentModel) {
           this.department = department;
+        },
+        setSearchQuery(query: string) {
+          this.searchQuery = query;
         },
         async create(departmentCreate: CreateDepartmentModel): Promise<number> {
           try {
@@ -166,8 +180,14 @@ export const useDepartmentStore = (pinia: Pinia = piniaInstance): Store => {
               this.setFetchingMore(true);
             }
 
-            const payload: { limit: number | undefined; cursor?: string } = {
+            const trimmedName = this.searchQuery.trim();
+            const payload: {
+              limit: number | undefined;
+              cursor?: string;
+              name?: string;
+            } = {
               limit: this.limit,
+              ...(trimmedName ? { name: trimmedName } : {}),
             };
 
             if (!reset && this.cursor) {
@@ -194,6 +214,18 @@ export const useDepartmentStore = (pinia: Pinia = piniaInstance): Store => {
             this.setLoadingDepartments(false);
             this.setFetchingMore(false);
           }
+        },
+        async fetchPage(params?: {
+          name?: string;
+          cursor?: string | null;
+          limit?: number;
+        }): Promise<DepartmentListModel> {
+          const trimmedName = params?.name?.trim();
+          return this.callApi('departmentsGet', {
+            limit: params?.limit ?? this.limit,
+            ...(trimmedName ? { name: trimmedName } : {}),
+            ...(params?.cursor ? { cursor: params.cursor } : {}),
+          });
         },
         async delete(departmentId: number): Promise<void> {
           try {

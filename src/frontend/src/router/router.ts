@@ -77,7 +77,7 @@ const router = createRouter({
         {
           path: '/settings',
           name: 'settings',
-          redirect: '/settings/user-management',
+          redirect: '/settings/authorization',
           component: SettingView,
           meta: { title: 'Project Metadata Platform - Settings' },
           children: [

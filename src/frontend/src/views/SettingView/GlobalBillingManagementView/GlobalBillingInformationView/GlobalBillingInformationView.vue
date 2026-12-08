@@ -17,8 +17,6 @@
   import ConfirmationDialog from '@/components/Modal/ConfirmAction.vue';
   import { useEditing, useThemeToken } from '@/utils/hooks';
   import { ResourceActions } from '@/models/utils';
-  import type { Rule } from 'ant-design-vue/es/form';
-  import type { GlobalBillingModel } from '@/models/GlobalBilling';
   import { App } from 'ant-design-vue';
   import router from '@/router';
   import { Currencies, TimeFrame } from '@/api/generated';
@@ -239,38 +237,6 @@
     isCancelModalOpen.value = true;
   };
 
-  const isUniqueGlobalBillingKind = (_rule: Rule, name: string) => {
-    const billing: GlobalBillingModel[] =
-      globalBillingStore.getGlobalBillingList;
-    const currentGlobalBilling: GlobalBillingModel | undefined =
-      globalBillingStore.getGlobalBilling;
-    if (!currentGlobalBilling) {
-      return Promise.reject(new Error('Current globalBilling undefined'));
-    }
-    if (
-      billing?.every(
-        (globalBilling) =>
-          globalBilling.billingKind !== name ||
-          name === currentGlobalBilling.billingKind,
-      )
-    ) {
-      return Promise.resolve();
-    }
-    return Promise.reject(
-      new Error('This global Billing kind is already in use.'),
-    );
-  };
-
-  const billingKindRules: Rule[] = [
-    {
-      required: true,
-      message: 'Please insert an unique kind of billing information.',
-      validator: isUniqueGlobalBillingKind,
-      trigger: 'change',
-      type: 'string',
-    },
-  ];
-
   const timeFrameOptions = computed(() => {
     const options: SelectOption[] = Object.entries(TimeFrame).map(
       ([key, value]) => ({
@@ -357,7 +323,6 @@
             v-model:value="formData.billingKind"
             attribute-name="billingKind"
             :placeholder="globalBilling?.billingKind ?? ''"
-            :rules="billingKindRules"
           />
         </EditableTextField>
 

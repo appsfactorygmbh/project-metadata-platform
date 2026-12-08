@@ -38,6 +38,7 @@ export interface BillingBillingIdPatchRequest {
 }
 
 export interface BillingGetRequest {
+  kind?: string;
   limit?: number;
   cursor?: string;
 }
@@ -103,6 +104,7 @@ export interface BillingApiInterface {
   /**
    *
    * @summary Return all global billing information.
+   * @param {string} [kind]
    * @param {number} [limit]
    * @param {string} [cursor]
    * @param {*} [options] Override http request option.
@@ -298,6 +300,10 @@ export class BillingApi extends runtime.BaseAPI implements BillingApiInterface {
     initOverrides?: RequestInit | runtime.InitOverrideFunction,
   ): Promise<runtime.ApiResponse<GetBillingResponseGetListResponse>> {
     const queryParameters: any = {};
+
+    if (requestParameters['kind'] != null) {
+      queryParameters['kind'] = requestParameters['kind'];
+    }
 
     if (requestParameters['limit'] != null) {
       queryParameters['limit'] = requestParameters['limit'];

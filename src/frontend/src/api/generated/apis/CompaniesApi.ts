@@ -31,6 +31,7 @@ import {
 } from '../models/index';
 
 export interface CompaniesGetRequest {
+  name?: string;
   limit?: number;
   cursor?: string;
 }
@@ -66,6 +67,7 @@ export interface CompaniesApiInterface {
   /**
    *
    * @summary Returns all Companies
+   * @param {string} [name]
    * @param {number} [limit]
    * @param {string} [cursor]
    * @param {*} [options] Override http request option.
@@ -207,6 +209,10 @@ export class CompaniesApi
     initOverrides?: RequestInit | runtime.InitOverrideFunction,
   ): Promise<runtime.ApiResponse<GetCompanyResponseGetListResponse>> {
     const queryParameters: any = {};
+
+    if (requestParameters['name'] != null) {
+      queryParameters['name'] = requestParameters['name'];
+    }
 
     if (requestParameters['limit'] != null) {
       queryParameters['limit'] = requestParameters['limit'];

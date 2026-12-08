@@ -27,6 +27,7 @@ type StoreState = {
   cursor: string | null;
   isFetchingMore: boolean;
   limit: number | undefined;
+  searchQuery: string;
 };
 
 type StoreGetters = {
@@ -46,6 +47,7 @@ type StoreGetters = {
   getRegeneratedSuccessfully: () => boolean;
   getCursor: () => string | null;
   getIsFetchingMore: () => boolean;
+  getSearchQuery: () => string;
 };
 
 type StoreActions = {
@@ -62,7 +64,13 @@ type StoreActions = {
   setCreatedSuccessfully: (createdSuccessfully: boolean) => void;
   setRemovedSuccessfully: (removedSuccessfully: boolean) => void;
   setRegeneratedSuccessfully: (regeneratedSuccessfully: boolean) => void;
+  setSearchQuery: (query: string) => void;
   fetchAll: (reset?: boolean) => Promise<void>;
+  fetchPage: (params?: {
+    name?: string;
+    cursor?: string | null;
+    limit?: number;
+  }) => Promise<ApiTokenListModel>;
   setCursor: (cursor: string | null) => void;
   setFetchingMore: (status: boolean) => void;
   fetchApiToken: (tokenId: number) => Promise<void>;
@@ -90,6 +98,7 @@ export const useApiTokenStore = (pinia: Pinia = piniaInstance): Store => {
         createdSuccessfully: false,
         removedSuccessfully: false,
         regeneratedSuccessfully: false,
+        searchQuery: '',
         cursor: null,
         isFetchingMore: false,
         limit: Number(import.meta.env.VITE_LIST_PAGINATION_LIMIT) || undefined,
@@ -143,6 +152,9 @@ export const useApiTokenStore = (pinia: Pinia = piniaInstance): Store => {
         getIsFetchingMore(): boolean {
           return this.isFetchingMore;
         },
+        getSearchQuery(): string {
+          return this.searchQuery;
+        },
       },
       actions: {
         refreshAuth(): void {
@@ -187,6 +199,9 @@ export const useApiTokenStore = (pinia: Pinia = piniaInstance): Store => {
         setFetchingMore(status: boolean) {
           this.isFetchingMore = status;
         },
+        setSearchQuery(query: string) {
+          this.searchQuery = query;
+        },
 
         async fetchAll(reset = true): Promise<void> {
           try {
@@ -197,8 +212,14 @@ export const useApiTokenStore = (pinia: Pinia = piniaInstance): Store => {
             } else {
               this.setFetchingMore(true);
             }
-            const payload: { limit: number | undefined; cursor?: string } = {
+            const trimmedName = this.searchQuery.trim();
+            const payload: {
+              limit: number | undefined;
+              cursor?: string;
+              name?: string;
+            } = {
               limit: this.limit,
+              ...(trimmedName ? { name: trimmedName } : {}),
             };
 
             if (!reset && this.cursor) {
@@ -219,6 +240,19 @@ export const useApiTokenStore = (pinia: Pinia = piniaInstance): Store => {
             this.setIsLoadingApiTokens(false);
             this.setFetchingMore(false);
           }
+        },
+
+        async fetchPage(params?: {
+          name?: string;
+          cursor?: string | null;
+          limit?: number;
+        }): Promise<ApiTokenListModel> {
+          const trimmedName = params?.name?.trim();
+          return this.callApi('authApiTokensGet', {
+            limit: params?.limit ?? this.limit,
+            ...(trimmedName ? { name: trimmedName } : {}),
+            ...(params?.cursor ? { cursor: params.cursor } : {}),
+          });
         },
 
         async fetchApiToken(tokenId: number): Promise<void> {

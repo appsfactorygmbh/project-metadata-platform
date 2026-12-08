@@ -1,53 +1,73 @@
 <script setup lang="ts">
-  import type { LogEntryModel } from '@/models/Log/LogEntryModel';
   import { logsStoreSymbol } from '@/store/injectionSymbols';
-  import { debounce } from 'lodash';
-  import { inject, onBeforeMount } from 'vue';
-  import { useThemeToken } from '@/utils/hooks';
+  import { inject } from 'vue';
+  import { storeToRefs } from 'pinia';
+  import { watchDebounced } from '@vueuse/core';
+  import { SearchOutlined } from '@ant-design/icons-vue';
 
-  const token = useThemeToken();
-  const searchValue = ref('');
-  const filteredLog = ref<LogEntryModel[]>([]);
   const logsStore = inject(logsStoreSymbol)!;
+  const {
+    getGlobalLogs,
+    getIsLoadingGlobalLogs,
+    getIsFetchingMore,
+    getCursor,
+    getSearchQuery,
+    getStartDate,
+    getEndDate,
+  } = storeToRefs(logsStore);
 
-  const loadingGlobalLogs = computed(() => logsStore.getIsLoadingGlobalLogs);
+  const searchQuery = computed({
+    get: () => getSearchQuery.value,
+    set: (val: string) => logsStore.setSearchQuery(val),
+  });
 
-  const updateSearchParam = debounce(async () => {
-    await logsStore?.fetch(searchValue.value);
-  }, 500);
-  onBeforeMount(async () => {
-    await logsStore?.fetch();
+  watchDebounced(
+    searchQuery,
+    async () => {
+      await logsStore.fetchAll(true);
+    },
+    { debounce: 300 },
+  );
+
+  const onDateRangeChange = async (startDate?: Date, endDate?: Date) => {
+    logsStore.setDateRange(startDate, endDate);
+    await logsStore.fetchAll(true);
+  };
+
+  onMounted(async () => {
+    await logsStore.fetchAll(true);
   });
 </script>
 
 <template>
   <div class="container">
-    <a-space class="time" direction="horizontal" :size="12">
+    <a-space class="filters" direction="horizontal" :size="12">
       <a-input
-        v-model:value="searchValue"
+        v-model:value="searchQuery"
         placeholder="Search global logs"
         class="input"
-        @change="updateSearchParam"
-      />
+        allow-clear
+      >
+        <template #prefix><SearchOutlined /></template>
+      </a-input>
       <LogTimeFilter
-        v-model:logs="filteredLog"
-        :log-entries="logsStore.getGlobalLogs"
+        :start-date="getStartDate"
+        :end-date="getEndDate"
+        @change="onDateRangeChange"
       />
     </a-space>
-    <a-card class="cardContainer">
-      <a-spin v-if="loadingGlobalLogs" class="loadingIcon" />
-      <LogTimeline
-        v-else-if="logsStore.getGlobalLogs && filteredLog.length > 0"
-        :log-entries="filteredLog"
-      />
-      <a-flex v-else justify="center" align="center" style="height: 80vh">
-        <a-empty description="No results found" />
-      </a-flex>
-    </a-card>
+    <PaginatedLogCard
+      class="global-card"
+      :log-entries="getGlobalLogs"
+      :is-loading="getIsLoadingGlobalLogs"
+      :is-fetching-more="getIsFetchingMore"
+      :cursor="getCursor"
+      :load-more="() => logsStore.fetchAll(false)"
+    />
   </div>
 </template>
 
-<style lang="css" scoped>
+<style scoped>
   .container {
     height: 100vh;
     display: flex;
@@ -58,19 +78,13 @@
     width: 30em;
   }
 
-  .time {
+  .filters {
     margin-bottom: 15px;
   }
 
-  .cardContainer {
+  .global-card {
     flex: 1;
-    background-color: v-bind('token.colorBgElevated');
-    padding: 1em;
-    overflow: auto;
+    min-height: 0;
     margin-bottom: 60px;
-  }
-  .loadingIcon {
-    display: flex;
-    justify-content: center;
   }
 </style>

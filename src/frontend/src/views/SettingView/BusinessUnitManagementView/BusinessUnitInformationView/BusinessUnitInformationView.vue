@@ -18,8 +18,6 @@
   import { useEditing, useThemeToken } from '@/utils/hooks';
   import { App } from 'ant-design-vue';
   import { ResourceActions } from '@/models/utils';
-  import type { Rule } from 'ant-design-vue/es/form';
-  import type { BusinessUnitModel } from '@/models/BusinessUnit';
   import router from '@/router';
 
   const token = useThemeToken();
@@ -231,38 +229,6 @@
   const openCancelModal = () => {
     isCancelModalOpen.value = true;
   };
-
-  const isUniqueBusinessUnitName = (_rule: Rule, name: string) => {
-    const businessUnits: BusinessUnitModel[] =
-      businessUnitStore.getBusinessUnits;
-    const currentBusinessUnit: BusinessUnitModel | undefined =
-      businessUnitStore.getBusinessUnit;
-    if (!currentBusinessUnit) {
-      return Promise.reject(new Error('Current business unit undefined'));
-    }
-    if (
-      businessUnits?.every(
-        (businessUnit) =>
-          businessUnit.businessUnitName !== name ||
-          name === currentBusinessUnit.businessUnitName,
-      )
-    ) {
-      return Promise.resolve();
-    }
-    return Promise.reject(
-      new Error('This business unit name is already in use.'),
-    );
-  };
-
-  const businessUnitNameRules: Rule[] = [
-    {
-      required: true,
-      message: 'Please insert an unique business unit name.',
-      validator: isUniqueBusinessUnitName,
-      trigger: 'change',
-      type: 'string',
-    },
-  ];
 </script>
 <template>
   <ConfirmationDialog
@@ -301,7 +267,6 @@
             v-model:value="formData.businessUnitName"
             :placeholder="businessUnit?.businessUnitName ?? ''"
             attribute-name="businessUnitName"
-            :rules="businessUnitNameRules"
           />
         </EditableTextField>
       </a-flex>

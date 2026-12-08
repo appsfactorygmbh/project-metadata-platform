@@ -27,6 +27,7 @@ type StoreState = {
   cursor: string | null;
   isFetchingMore: boolean;
   limit: number | undefined;
+  searchQuery: string;
 };
 
 type StoreGetters = {
@@ -45,6 +46,7 @@ type StoreGetters = {
   getUpdatedSuccessfully: () => boolean;
   getCursor: () => string | null;
   getIsFetchingMore: () => boolean;
+  getSearchQuery: () => string;
 };
 
 type StoreActions = {
@@ -61,7 +63,13 @@ type StoreActions = {
   setCreatedSuccessfully: (createdSuccessfully: boolean) => void;
   setRemovedSuccessfully: (removedSuccessfully: boolean) => void;
   setUpdatedSuccessfully: (updatedSuccessfully: boolean) => void;
+  setSearchQuery: (query: string) => void;
   fetchAll: (reset?: boolean) => Promise<void>;
+  fetchPage: (params?: {
+    name?: string;
+    cursor?: string | null;
+    limit?: number;
+  }) => Promise<UserListModel[]>;
   setCursor: (cursor: string | null) => void;
   setFetchingMore: (status: boolean) => void;
   fetchUser: (userId: string) => Promise<void>;
@@ -93,6 +101,7 @@ export const useUserStore = (pinia: Pinia = piniaInstance): Store => {
         createdSuccessfully: false,
         removedSuccessfully: false,
         updatedSuccessfully: false,
+        searchQuery: '',
         cursor: null,
         isFetchingMore: false,
         limit: Number(import.meta.env.VITE_LIST_PAGINATION_LIMIT) || undefined,
@@ -143,6 +152,9 @@ export const useUserStore = (pinia: Pinia = piniaInstance): Store => {
         getIsFetchingMore(): boolean {
           return this.isFetchingMore;
         },
+        getSearchQuery(): string {
+          return this.searchQuery;
+        },
       },
       actions: {
         refreshAuth(): void {
@@ -187,6 +199,9 @@ export const useUserStore = (pinia: Pinia = piniaInstance): Store => {
         setFetchingMore(status: boolean) {
           this.isFetchingMore = status;
         },
+        setSearchQuery(query: string) {
+          this.searchQuery = query;
+        },
 
         async fetchAll(reset = true): Promise<void> {
           try {
@@ -198,8 +213,14 @@ export const useUserStore = (pinia: Pinia = piniaInstance): Store => {
               this.setFetchingMore(true);
             }
 
-            const payload: { limit: number | undefined; cursor?: string } = {
+            const trimmedName = this.searchQuery.trim();
+            const payload: {
+              limit: number | undefined;
+              cursor?: string;
+              filter?: string;
+            } = {
               limit: this.limit,
+              ...(trimmedName ? { filter: 'userName co ' + trimmedName } : {}),
             };
 
             if (!reset && this.cursor) {
@@ -228,6 +249,28 @@ export const useUserStore = (pinia: Pinia = piniaInstance): Store => {
             this.setIsLoadingUsers(false);
             this.setFetchingMore(false);
           }
+        },
+
+        async fetchPage(params?: {
+          name?: string;
+          cursor?: string | null;
+          limit?: number;
+        }): Promise<UserListModel[]> {
+          const trimmedName = params?.name?.trim();
+          return this.callApi('usersGet', {
+            limit: params?.limit ?? this.limit,
+            ...(trimmedName ? { filter: 'userName co ' + trimmedName } : {}),
+            ...(params?.cursor ? { cursor: params.cursor } : {}),
+          }).then(
+            (result) =>
+              result.resources.map((user) => ({
+                externalId: user.externalId,
+                userName: user.userName,
+                isScimProvisioned:
+                  user.urnIetfParamsScimSchemasExtensionPmpUser
+                    .isScimProvisioned,
+              })) ?? [],
+          );
         },
 
         async fetchUser(userId: string): Promise<void> {

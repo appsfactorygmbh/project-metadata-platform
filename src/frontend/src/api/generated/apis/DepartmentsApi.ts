@@ -29,6 +29,7 @@ import {
 } from '../models/index';
 
 export interface DepartmentsGetRequest {
+  name?: string;
   limit?: number;
   cursor?: string;
 }
@@ -60,6 +61,7 @@ export interface DepartmentsApiInterface {
   /**
    *
    * @summary Gets all Departments.
+   * @param {string} [name]
    * @param {number} [limit]
    * @param {string} [cursor]
    * @param {*} [options] Override http request option.
@@ -180,6 +182,10 @@ export class DepartmentsApi
     initOverrides?: RequestInit | runtime.InitOverrideFunction,
   ): Promise<runtime.ApiResponse<GetDepartmentResponseGetListResponse>> {
     const queryParameters: any = {};
+
+    if (requestParameters['name'] != null) {
+      queryParameters['name'] = requestParameters['name'];
+    }
 
     if (requestParameters['limit'] != null) {
       queryParameters['limit'] = requestParameters['limit'];

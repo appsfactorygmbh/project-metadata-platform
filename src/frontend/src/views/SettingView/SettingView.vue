@@ -18,6 +18,19 @@
   import { onMounted, ref } from 'vue';
   import { useRouter } from 'vue-router';
   import { useThemeToken } from '@/utils/hooks';
+  import {
+    useUserStore,
+    useTeamStore,
+    useDepartmentStore,
+    useBusinessUnitStore,
+    useOfficeLocationStore,
+    useCompanyStore,
+    useGlobalBillingStore,
+    useGlobalPluginStore,
+    useApiTokenStore,
+    useLogsStore,
+  } from '@/store';
+  import { ResourceActions } from '@/models/utils';
 
   const token = useThemeToken();
 
@@ -29,6 +42,50 @@
   // Router instance
   const router = useRouter();
 
+  const userStore = useUserStore();
+  const teamStore = useTeamStore();
+  const departmentStore = useDepartmentStore();
+  const buStore = useBusinessUnitStore();
+  const officeLocationStore = useOfficeLocationStore();
+  const companyStore = useCompanyStore();
+  const globalBillingStore = useGlobalBillingStore();
+  const globalPluginStore = useGlobalPluginStore();
+  const apiTokenStore = useApiTokenStore();
+  const globalLogStore = useLogsStore();
+  const isLoadingMenu = ref<boolean>(true);
+  const visibleTabs = reactive({
+    user: false,
+    team: false,
+    department: false,
+    businessUnit: false,
+    officeLocation: false,
+    company: false,
+    globalBilling: false,
+    globalPlugins: false,
+    apiToken: false,
+    globalLogs: false,
+  });
+
+  type ListResponse = {
+    resources?: unknown[];
+    Resources?: unknown[];
+    permissions?: ResourceActions[];
+  };
+
+  const canAccess = async (
+    loader: () => Promise<ListResponse | void>,
+    fallback?: () => { permissions?: ResourceActions[]; items?: unknown[] },
+  ): Promise<boolean> => {
+    try {
+      const res = await loader();
+      const permissions = res?.permissions ?? fallback?.().permissions ?? [];
+      const items =
+        res?.resources ?? res?.Resources ?? fallback?.().items ?? [];
+      return permissions.includes(ResourceActions.Create) || items.length > 0;
+    } catch {
+      return false;
+    }
+  };
   // Method to go back to the mainpage
   const goToMain = () => {
     router.push('/');
@@ -99,7 +156,7 @@
     }
   };
 
-  onMounted(() => {
+  onMounted(async () => {
     // set the selected tab based on the current route
     if (router.currentRoute) {
       switch (router?.currentRoute.value.path) {
@@ -161,6 +218,56 @@
         }
       }
     }
+    try {
+      const [
+        user,
+        team,
+        department,
+        businessUnit,
+        officeLocation,
+        company,
+        globalBilling,
+        globalPlugins,
+        apiToken,
+        globalLogs,
+      ] = await Promise.all([
+        canAccess(
+          () => userStore.fetchAll(),
+          () => ({
+            permissions: userStore.getPermissions,
+            items: userStore.getUsers,
+          }),
+        ),
+        canAccess(() => teamStore.fetchPage({ limit: 1 })),
+        canAccess(() => departmentStore.fetchPage({ limit: 1 })),
+        canAccess(() => buStore.fetchPage({ limit: 1 })),
+        canAccess(() => officeLocationStore.fetchPage({ limit: 1 })),
+        canAccess(() => companyStore.fetchPage({ limit: 1 })),
+        canAccess(() => globalBillingStore.fetchPage({ limit: 1 })),
+        canAccess(() => globalPluginStore.fetchPage({ limit: 1 })),
+        canAccess(() => apiTokenStore.fetchPage({ limit: 1 })),
+        canAccess(() => globalLogStore.fetchPage({ limit: 1 })),
+      ]);
+      Object.assign(visibleTabs, {
+        user,
+        team,
+        department,
+        businessUnit,
+        officeLocation,
+        company,
+        globalBilling,
+        globalPlugins,
+        apiToken,
+        globalLogs,
+      });
+
+      if (router.currentRoute.value.path === '/settings' && !visibleTabs.user) {
+        selectedKeys.value = ['10'];
+        clickTab('Permissions');
+      }
+    } finally {
+      isLoadingMenu.value = false;
+    }
   });
 
   const version = __APP_VERSION__;
@@ -183,20 +290,39 @@
         ></FloatingButtonGroup>
       </div>
       <!-- navigation elements -->
+      <a-skeleton
+        v-if="isLoadingMenu"
+        active
+        :title="false"
+        :paragraph="{ rows: 8 }"
+        style="padding: 16px"
+      />
       <a-menu
+        v-else
         v-model:selected-keys="selectedKeys"
         class="menuItem"
         mode="inline"
       >
-        <a-menu-item key="1" class="userManagement" @click="clickTab('User')">
+        <a-menu-item
+          v-if="visibleTabs.user"
+          key="1"
+          class="userManagement"
+          @click="clickTab('User')"
+        >
           <UserOutlined class="icons" />
           <span>User Management</span>
         </a-menu-item>
-        <a-menu-item key="2" class="teamManagement" @click="clickTab('Team')">
+        <a-menu-item
+          v-if="visibleTabs.team"
+          key="2"
+          class="teamManagement"
+          @click="clickTab('Team')"
+        >
           <TeamOutlined class="icons" />
           <span>Team Management</span>
         </a-menu-item>
         <a-menu-item
+          v-if="visibleTabs.department"
           key="3"
           class="departmentManagement"
           @click="clickTab('Department')"
@@ -205,6 +331,7 @@
           <span>Department Management</span>
         </a-menu-item>
         <a-menu-item
+          v-if="visibleTabs.businessUnit"
           key="4"
           class="businessUnitManagement"
           @click="clickTab('Business Unit')"
@@ -213,6 +340,7 @@
           <span>BU Management</span>
         </a-menu-item>
         <a-menu-item
+          v-if="visibleTabs.officeLocation"
           key="5"
           class="officeLocationManagement"
           @click="clickTab('Office Location')"
@@ -221,6 +349,7 @@
           <span>Location Management</span>
         </a-menu-item>
         <a-menu-item
+          v-if="visibleTabs.company"
           key="6"
           class="companyManagement"
           @click="clickTab('Company')"
@@ -229,6 +358,7 @@
           <span>Company Management</span>
         </a-menu-item>
         <a-menu-item
+          v-if="visibleTabs.globalBilling"
           key="11"
           class="globalBillingManagement"
           @click="clickTab('Global Billing')"
@@ -237,6 +367,7 @@
           <span>Billing Management</span>
         </a-menu-item>
         <a-menu-item
+          v-if="visibleTabs.globalPlugins"
           key="8"
           class="globalPlugins"
           @click="clickTab('Global Plugins')"
@@ -245,6 +376,7 @@
           <span>Global Plugins</span>
         </a-menu-item>
         <a-menu-item
+          v-if="visibleTabs.apiToken"
           key="7"
           class="apiTokenManagement"
           @click="clickTab('API-Token')"
@@ -253,6 +385,7 @@
           <span>API-Token Management</span>
         </a-menu-item>
         <a-menu-item
+          v-if="visibleTabs.globalLogs"
           key="9"
           class="globalLogs"
           @click="clickTab('Global Logs')"

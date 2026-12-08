@@ -25,10 +25,14 @@
   import { ResourceActions } from '@/models/utils';
   import { PatchOperations } from '@/api/generated';
   import { App } from 'ant-design-vue';
-  import type { UserListModel, UserModel } from '@/models/User';
   import type { Rule } from 'ant-design-vue/es/form';
   import { isValidEmail } from '@/utils/form/userValidation';
   import router from '@/router';
+  import type { TeamModel } from '@/models/Team';
+  import type { DepartmentModel } from '@/models/Department';
+  import type { BusinessUnitModel } from '@/models/BusinessUnit';
+  import type { OfficeLocationModel } from '@/models/OfficeLocation';
+  import type { CompanyModel } from '@/models/Company';
   const { notification } = App.useApp();
   const token = useThemeToken();
 
@@ -62,11 +66,6 @@
 
   onMounted(async () => {
     userStore.fetchMe();
-    teamStore.fetchAll();
-    departmentStore.fetchAll();
-    buStore.fetchAll();
-    companyStore.fetchAll();
-    officeLocationStore.fetchAll();
   });
 
   onBeforeUnmount(() => {
@@ -428,60 +427,11 @@
     }
   };
 
-  const isUniqueEmail = (_rule: Rule, email: string) => {
-    const users: UserListModel[] = userStore.getUsers;
-    const currentUser: UserModel | null = userStore.getUser;
-
-    if (
-      users?.every(
-        (user) =>
-          user.userName !== email || user.userName === currentUser?.userName,
-      )
-    ) {
-      return Promise.resolve();
-    }
-    return Promise.reject(new Error('This email is already in use.'));
-  };
-
   const emailRules: Rule[] = [
     {
       required: true,
       message: 'Please insert a valid email.',
       validator: isValidEmail,
-      trigger: 'change',
-      type: 'string',
-    },
-    {
-      required: true,
-      message: 'Please insert a unique email.',
-      validator: isUniqueEmail,
-      trigger: 'change',
-      type: 'email',
-    },
-  ];
-
-  const isUniqueEmployeeNumber = (_rule: Rule, employeeNumber: string) => {
-    const users: UserListModel[] = userStore.getUsers;
-    const currentUser: UserModel | null = userStore.getUser;
-
-    if (
-      users?.every(
-        (user) =>
-          user.externalId !== employeeNumber ||
-          user.externalId === currentUser?.externalId,
-      )
-    ) {
-      return Promise.resolve();
-    }
-    return Promise.reject(new Error('This employee number is already in use.'));
-  };
-
-  const employeeNumberRules: Rule[] = [
-    { required: true },
-    {
-      required: true,
-      message: 'Please insert a unique employee number.',
-      validator: isUniqueEmployeeNumber,
       trigger: 'change',
       type: 'string',
     },
@@ -531,7 +481,6 @@
             v-model:value="formData.externalId"
             :placeholder="user?.externalId ?? ''"
             attribute-name="externalId"
-            :rules="employeeNumberRules"
           />
         </EditableTextField>
 
@@ -606,10 +555,17 @@
           :is-editing-key="'isEditing'"
           :has-edit-keys="false"
         >
-          <InformationListInputField
+          <InformationPaginatedSelectField
             v-model:value="formData.teams"
-            :attribute-name="'Teams'"
-            :options="teamStore.getTeamNames"
+            attribute-name="Teams"
+            mode="multiple"
+            :fetch-page="teamStore.fetchPage"
+            :map-option="
+              (t: TeamModel) => ({
+                label: t.teamName,
+                value: t.teamName,
+              })
+            "
             :placeholder="
               user?.urnIetfParamsScimSchemasExtensionPmpUser.team?.join(', ') ??
               ''
@@ -629,10 +585,17 @@
           :is-editing-key="'isEditing'"
           :has-edit-keys="false"
         >
-          <InformationListInputField
+          <InformationPaginatedSelectField
             v-model:value="formData.teamSupport"
-            :attribute-name="'TeamSupport'"
-            :options="teamStore.getTeamNames"
+            attribute-name="TeamSupport"
+            mode="multiple"
+            :fetch-page="teamStore.fetchPage"
+            :map-option="
+              (t: TeamModel) => ({
+                label: t.teamName,
+                value: t.teamName,
+              })
+            "
             :placeholder="
               user?.urnIetfParamsScimSchemasExtensionPmpUser.teamSupport?.join(
                 ', ',
@@ -653,15 +616,22 @@
           :is-editing-key="'isEditing'"
           :has-edit-keys="false"
         >
-          <InformationListInputField
+          <InformationPaginatedSelectField
             v-model:value="formData.departments"
-            :attribute-name="'Departments'"
+            attribute-name="Departments"
+            mode="multiple"
+            :fetch-page="departmentStore.fetchPage"
+            :map-option="
+              (d: DepartmentModel) => ({
+                label: d.departmentName,
+                value: d.departmentName,
+              })
+            "
             :placeholder="
               user?.urnIetfParamsScimSchemasExtensionPmpUser.departments?.join(
                 ', ',
               ) ?? ''
             "
-            :options="departmentStore.getDepartmentNames"
           />
         </EditableTextField>
 
@@ -677,15 +647,22 @@
           :is-editing-key="'isEditing'"
           :has-edit-keys="false"
         >
-          <InformationListInputField
+          <InformationPaginatedSelectField
             v-model:value="formData.businessUnits"
-            :attribute-name="'BusinessUnits'"
+            attribute-name="BusinessUnits"
+            mode="multiple"
+            :fetch-page="buStore.fetchPage"
+            :map-option="
+              (bu: BusinessUnitModel) => ({
+                label: bu.businessUnitName,
+                value: bu.businessUnitName,
+              })
+            "
             :placeholder="
               user?.urnIetfParamsScimSchemasExtensionPmpUser.businessUnits?.join(
                 ', ',
               ) ?? ''
             "
-            :options="buStore.getBusinessUnitNames"
           />
         </EditableTextField>
         <EditableTextField
@@ -696,21 +673,20 @@
           :is-editing-key="'isEditing'"
           :has-edit-keys="false"
         >
-          <InformationSearchSelectField
+          <InformationPaginatedSelectField
             v-model:value="formData.officeLocation"
-            :attribute-name="'OfficeLocation'"
-            :placeholder="(user?.addresses ?? [{}])[0]?.locality ?? ''"
-            :options="
-              officeLocationStore.getOfficeLocationNames
-                .map((name): { id: string | null; name: string } => ({
-                  id: name,
-                  name: name,
-                }))
-                .concat({
-                  id: null,
-                  name: 'No Office Location',
-                })
+            attribute-name="OfficeLocation"
+            :fetch-page="officeLocationStore.fetchPage"
+            :map-option="
+              (loc: OfficeLocationModel) => ({
+                label: loc.officeLocationName,
+                value: loc.officeLocationName,
+              })
             "
+            :extra-options="[
+              { label: 'No Office Location', value: null as unknown as string },
+            ]"
+            :placeholder="(user?.addresses ?? [{}])[0]?.locality ?? ''"
           />
         </EditableTextField>
         <EditableTextField
@@ -724,23 +700,22 @@
           :is-editing-key="'isEditing'"
           :has-edit-keys="false"
         >
-          <InformationSearchSelectField
+          <InformationPaginatedSelectField
             v-model:value="formData.company"
-            :attribute-name="'Company'"
+            attribute-name="Company"
+            :fetch-page="companyStore.fetchPage"
+            :map-option="
+              (c: CompanyModel) => ({
+                label: c.companyName,
+                value: c.companyName,
+              })
+            "
+            :extra-options="[
+              { label: 'No Company', value: null as unknown as string },
+            ]"
             :placeholder="
               user?.urnIetfParamsScimSchemasExtensionEnterprise20User
                 .organization ?? ''
-            "
-            :options="
-              companyStore.getCompanyNames
-                .map((name): { id: string | null; name: string } => ({
-                  id: name,
-                  name: name,
-                }))
-                .concat({
-                  id: null,
-                  name: 'No Company',
-                })
             "
           />
         </EditableTextField>

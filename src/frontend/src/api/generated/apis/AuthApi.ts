@@ -29,6 +29,7 @@ import {
 } from '../models/index';
 
 export interface AuthApiTokensGetRequest {
+  name?: string;
   limit?: number;
   cursor?: string;
 }
@@ -63,6 +64,7 @@ export interface AuthApiInterface {
   /**
    *
    * @summary Returns a List of all Api Tokens without details.
+   * @param {string} [name]
    * @param {number} [limit]
    * @param {string} [cursor]
    * @param {*} [options] Override http request option.
@@ -218,6 +220,10 @@ export class AuthApi extends runtime.BaseAPI implements AuthApiInterface {
     initOverrides?: RequestInit | runtime.InitOverrideFunction,
   ): Promise<runtime.ApiResponse<GetApiTokenDetailsResponseGetListResponse>> {
     const queryParameters: any = {};
+
+    if (requestParameters['name'] != null) {
+      queryParameters['name'] = requestParameters['name'];
+    }
 
     if (requestParameters['limit'] != null) {
       queryParameters['limit'] = requestParameters['limit'];

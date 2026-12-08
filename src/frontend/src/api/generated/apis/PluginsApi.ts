@@ -31,6 +31,7 @@ import {
 } from '../models/index';
 
 export interface PluginsGetRequest {
+  name?: string;
   isArchived?: boolean;
   limit?: number;
   cursor?: string;
@@ -63,6 +64,7 @@ export interface PluginsApiInterface {
   /**
    *
    * @summary Gets all global plugins.
+   * @param {string} [name] Optional Name filter
    * @param {boolean} [isArchived] Wether to filter by the plugins archived status.
    * @param {number} [limit] Optional Limit for Pagination.
    * @param {string} [cursor] Optional Cursor for Pagination.
@@ -181,6 +183,10 @@ export class PluginsApi extends runtime.BaseAPI implements PluginsApiInterface {
     initOverrides?: RequestInit | runtime.InitOverrideFunction,
   ): Promise<runtime.ApiResponse<GetGlobalPluginResponseGetListResponse>> {
     const queryParameters: any = {};
+
+    if (requestParameters['name'] != null) {
+      queryParameters['name'] = requestParameters['name'];
+    }
 
     if (requestParameters['isArchived'] != null) {
       queryParameters['isArchived'] = requestParameters['isArchived'];

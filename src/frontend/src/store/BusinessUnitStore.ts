@@ -21,6 +21,7 @@ type StoreState = {
   cursor: string | null;
   isFetchingMore: boolean;
   limit: number | undefined;
+  searchQuery: string;
 };
 
 type StoreGetters = {
@@ -33,11 +34,18 @@ type StoreGetters = {
   getIsLoadingBusinessUnit: () => boolean;
   getCursor: () => string | null;
   getIsFetchingMore: () => boolean;
+  getSearchQuery: () => string;
 };
 
 type StoreActions = {
   refreshAuth: () => void;
+  setSearchQuery: (query: string) => void;
   fetchAll: (reset?: boolean) => Promise<void>;
+  fetchPage: (params?: {
+    name?: string;
+    cursor?: string | null;
+    limit?: number;
+  }) => Promise<BusinessUnitListModel>;
   setCursor: (cursor: string | null) => void;
   setFetchingMore: (status: boolean) => void;
   fetch: (businessUnitId: number) => Promise<void>;
@@ -69,6 +77,7 @@ export const useBusinessUnitStore = (pinia: Pinia = piniaInstance): Store => {
         linkedTeams: [],
         isLoadingBusinessUnits: false,
         isLoadingBusinessUnit: false,
+        searchQuery: '',
         cursor: null,
         isFetchingMore: false,
         limit: Number(import.meta.env.VITE_LIST_PAGINATION_LIMIT) || undefined,
@@ -104,6 +113,9 @@ export const useBusinessUnitStore = (pinia: Pinia = piniaInstance): Store => {
         getIsFetchingMore(): boolean {
           return this.isFetchingMore;
         },
+        getSearchQuery(): string {
+          return this.searchQuery;
+        },
       },
 
       actions: {
@@ -138,6 +150,9 @@ export const useBusinessUnitStore = (pinia: Pinia = piniaInstance): Store => {
         setFetchingMore(status: boolean) {
           this.isFetchingMore = status;
         },
+        setSearchQuery(query: string) {
+          this.searchQuery = query;
+        },
         async create(
           businessUnitCreate: CreateBusinessUnitModel,
         ): Promise<number> {
@@ -166,7 +181,7 @@ export const useBusinessUnitStore = (pinia: Pinia = piniaInstance): Store => {
             this.setLoadingBusinessUnit(false);
           }
         },
-        async fetchAll(reset = true): Promise<void> {
+        async fetchAll(name = undefined, reset = true): Promise<void> {
           try {
             if (reset) {
               this.setLoadingBusinessUnits(true);
@@ -176,8 +191,14 @@ export const useBusinessUnitStore = (pinia: Pinia = piniaInstance): Store => {
               this.setFetchingMore(true);
             }
 
-            const payload: { limit: number | undefined; cursor?: string } = {
+            const trimmedName = this.searchQuery.trim();
+            const payload: {
+              limit: number | undefined;
+              cursor?: string;
+              name?: string;
+            } = {
               limit: this.limit,
+              ...(trimmedName ? { name: trimmedName } : {}),
             };
 
             if (!reset && this.cursor) {
@@ -205,6 +226,19 @@ export const useBusinessUnitStore = (pinia: Pinia = piniaInstance): Store => {
             this.setFetchingMore(false);
           }
         },
+        async fetchPage(params?: {
+          name?: string;
+          cursor?: string | null;
+          limit?: number;
+        }): Promise<BusinessUnitListModel> {
+          const trimmedName = params?.name?.trim();
+          return this.callApi('businessUnitsGet', {
+            limit: params?.limit ?? this.limit,
+            ...(trimmedName ? { name: trimmedName } : {}),
+            ...(params?.cursor ? { cursor: params.cursor } : {}),
+          });
+        },
+
         async delete(businessUnitId: number): Promise<void> {
           try {
             this.setLoadingBusinessUnit(true);

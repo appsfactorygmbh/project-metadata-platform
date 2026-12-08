@@ -4,70 +4,81 @@
   import type {
     FilterConfirmProps,
     FilterResetProps,
+    SorterResult,
   } from 'ant-design-vue/es/table/interface';
-  import type { SearchStore } from '@/store';
-  import { numberSorter, stringSorter } from '@/utils/antd';
   import type { SearchableColumn } from './SearchableTableTypes';
   import type { TableColumnType, TableProps } from 'ant-design-vue';
-  import type { ComputedRef, Ref } from 'vue';
+  import type { ComputedRef } from 'vue';
   import type { ArrayElement } from '@/models/utils';
   import { useSessionStorage } from '@vueuse/core';
-  import { useQuery, useThemeToken } from '@/utils/hooks';
+  import { useCursorPagination, useQuery, useThemeToken } from '@/utils/hooks';
   import type { ProjectSearchModel } from '@/models/Project';
   import { projectRoutingSymbol } from '@/store/injectionSymbols';
 
   const token = useThemeToken();
 
   //Get the width of the left pane from App.vue
-  const props = defineProps({
-    searchStoreSymbol: {
-      type: Symbol,
-      required: true,
-    },
-    paneHeight: {
-      type: Number,
-      required: true,
-    },
-    columns: {
-      type: Array<SearchableColumn>,
-      required: true,
-    },
-    isLoading: {
-      type: Boolean,
-      required: true,
-    },
-  });
+  const props = defineProps<{
+    paneHeight: number;
+    columns: SearchableColumn[];
+    dataSource: ProjectSearchModel[];
+    isLoading: boolean;
+    isFetchingMore: boolean;
+    cursor: string | null;
+    loadMore: () => Promise<unknown>;
+  }>();
 
   const { routerProjectId } = inject(projectRoutingSymbol)!;
 
   interface FilteredInfoModel {
-    [key: string]: string;
+    [key: string]: string[];
   }
 
-  const searchStore = inject<SearchStore<object>>(props.searchStoreSymbol);
-  const filterStorage = useSessionStorage<Record<string, string>>(
+  const filterStorage = useSessionStorage<Record<string, string[]>>(
     'filterStorage',
     {},
   );
-  const filteredInfo = reactive<FilteredInfoModel>({}); // Use an object to track filter values for each column
+  const filteredInfo = reactive<FilteredInfoModel>({});
 
-  const emit = defineEmits(['row-click']);
+  const emit = defineEmits<{
+    (e: 'row-click', record: ProjectSearchModel): void;
+    (e: 'filter-change', dataIndex: string, values: string[]): void;
+    (
+      e: 'sort-change',
+      field: string | undefined,
+      order: 'ascend' | 'descend' | undefined,
+    ): void;
+  }>();
 
-  const customRow = (record: object) => {
-    return {
-      onClick: () => {
-        emit('row-click', record);
-      },
-    };
-  };
+  const tableWrapperRef = ref<HTMLElement | null>(null);
+  const tableBodyRef = ref<HTMLElement | null>(null);
+
+  const { fillContainer } = useCursorPagination({
+    containerRef: tableBodyRef,
+    cursor: computed(() => props.cursor),
+    isLoading: computed(() => props.isLoading),
+    isFetchingMore: computed(() => props.isFetchingMore),
+    loadMore: () => props.loadMore(),
+    distance: 100,
+  });
+
+  watch(
+    () => [props.paneHeight, props.isLoading],
+    ([, loading]) => {
+      if (!loading) fillContainer();
+    },
+  );
+
+  const customRow = (record: ProjectSearchModel) => ({
+    onClick: () => emit('row-click', record),
+  });
 
   //saves the column dataIndexes that are searchable to create the useQuery hook with it
-  const searchableColumnNames: Ref<string[]> = ref([]);
-  props.columns.forEach((column) => {
-    if (column.searchable) {
-      searchableColumnNames.value.push(column.dataIndex);
-    }
-  });
+  const filterableColumnNames = computed(() =>
+    props.columns
+      .filter((col) => col.searchable || col.paginatedFilter)
+      .map((col) => col.dataIndex),
+  );
 
   //reactive state for the search input of a column
   const searchInput = ref<HTMLInputElement>();
@@ -78,41 +89,23 @@
     const col = { ...column } as TableColumnType & SearchableColumn;
     const index = col.dataIndex;
 
-    if (col.searchable) {
-      col.onFilter = (value, record) => {
-        const cellValue = record[index];
-        if (cellValue == null) {
-          return false;
-        }
-        if (typeof cellValue === 'object') {
-          console.warn(`Attempted to filter an object at dataIndex: ${index}`);
-          return false;
-        }
-        return String(cellValue)
-          .toLowerCase()
-          .includes(String(value).toLowerCase());
-      };
+    if (col.searchable || col.paginatedFilter) {
       col.customFilterDropdown = true;
       col.onFilterDropdownOpenChange = (visible: boolean) => {
-        if (visible) {
-          setTimeout(() => {
-            searchInput.value?.focus();
-          }, 100);
+        if (visible && !col.paginatedFilter) {
+          setTimeout(() => searchInput.value?.focus(), 100);
         }
       };
-      // to set the coloumn.filteredValue to filtered.Info
-      col.filteredValue = filteredInfo[index] ? [filteredInfo[index]] : null;
+      col.filteredValue = filteredInfo[index]?.length
+        ? filteredInfo[index]
+        : null;
     }
 
     if (col.sortMethod) {
-      if (col.sortMethod === 'string') {
-        col.sorter = (a: ProjectSearchModel, b: ProjectSearchModel) =>
-          stringSorter(a, b, index as keyof ProjectSearchModel);
-      } else {
-        col.sorter = (a: ProjectSearchModel, b: ProjectSearchModel) =>
-          numberSorter(a, b, index as keyof ProjectSearchModel);
-      }
+      col.sorter = true;
+      col.sortOrder = sortState.field === index ? sortState.order : null;
     }
+
     return col;
   };
 
@@ -125,7 +118,9 @@
       columns.value.forEach((column) => {
         const key = column.key;
         if (key) {
-          column.filteredValue = filteredInfo[key] ? [filteredInfo[key]] : null;
+          column.filteredValue = filteredInfo[key]?.length
+            ? filteredInfo[key]
+            : null;
           filterStorage.value = filteredInfo;
         }
       });
@@ -140,13 +135,21 @@
   /*  Search implementation  */
 
   const { queryNames, routerSearchQuery, setSearchQuery } = useQuery(
-    searchableColumnNames.value,
+    filterableColumnNames.value,
   );
 
   //saves state of searched text and in which column
   const state = reactive({
     searchText: '',
     searchedColumn: '',
+  });
+
+  const sortState = reactive<{
+    field?: string;
+    order: 'ascend' | 'descend' | null;
+  }>({
+    field: undefined,
+    order: null,
   });
 
   /**
@@ -156,16 +159,15 @@
    * @param {string} dataIndex Has the target column.
    */
   function handleSearch(
-    selectedKey: string,
+    selectedKeys: string[],
     confirm: (param?: FilterConfirmProps) => void,
     dataIndex: string,
   ) {
     confirm();
-    setSearchQuery(selectedKey, dataIndex);
-
-    state.searchText = selectedKey;
-    state.searchedColumn = dataIndex;
-    filteredInfo[dataIndex] = state.searchText;
+    const values = (selectedKeys ?? []).filter(Boolean);
+    setSearchQuery(values.length ? values.join(',') : undefined, dataIndex);
+    filteredInfo[dataIndex] = values;
+    emit('filter-change', dataIndex, values);
   }
 
   /**
@@ -173,10 +175,11 @@
    * @param {string | null} dataIndex String when resetting one column, null when resetting all columns.
    */
   async function resetSearchableColumns(dataIndex: string | null) {
-    for (const columnName of searchableColumnNames.value) {
+    for (const columnName of filterableColumnNames.value) {
       if (!dataIndex || columnName === dataIndex) {
-        filteredInfo[columnName] = '';
+        filteredInfo[columnName] = [];
         await setSearchQuery(undefined, columnName);
+        emit('filter-change', columnName, []);
       }
     }
   }
@@ -192,39 +195,65 @@
   ) {
     clearFilters({ confirm: true });
     resetSearchableColumns(dataIndex);
-    state.searchText = '';
   }
 
   // Handle clear all filters action
   const handleClearAll = async () => {
     state.searchText = '';
     state.searchedColumn = '';
+    sortState.field = undefined;
+    sortState.order = null;
     await resetSearchableColumns(null);
   };
-  searchStore?.setOnReset(handleClearAll);
+
+  const handleTableChange: TableProps['onChange'] = (
+    _pagination,
+    _filters,
+    sorter,
+  ) => {
+    const singleSorter = Array.isArray(sorter) ? sorter[0] : sorter;
+    const s = singleSorter as SorterResult<ProjectSearchModel>;
+    const field = s?.field ? String(s.field) : undefined;
+    const order = s?.order ?? null;
+    sortState.field = order ? field : undefined;
+    sortState.order = order;
+    emit('sort-change', sortState.field, order ?? undefined);
+  };
 
   function handleResizeColumn(w: number, col: TableColumnType) {
     col.width = w;
   }
 
-  onMounted(async () => {
-    const filterKeys = Object.keys(filterStorage.value);
-    filterKeys.forEach((key: string) => {
-      filteredInfo[key] = filterStorage.value[key];
-    });
+  onMounted(() => {
+    tableBodyRef.value = tableWrapperRef.value?.querySelector(
+      '.ant-table-body',
+    ) as HTMLElement | null;
+
+    for (const key of Object.keys(filterStorage.value)) {
+      const raw = filterStorage.value[key];
+      const values = Array.isArray(raw) ? raw : raw ? [raw] : [];
+      filteredInfo[key] = values;
+      if (values.length) {
+        emit('filter-change', key, values);
+      }
+    }
 
     const queries = routerSearchQuery.value;
-
     for (const query in queries) {
-      const searchQuery = queries[query];
+      const rawQuery = queries[query];
+      const colName = queryNames[query];
       if (
-        searchableColumnNames.value.includes(queryNames[query]) &&
-        searchQuery !== 'undefined'
+        filterableColumnNames.value.includes(colName) &&
+        rawQuery &&
+        rawQuery !== 'undefined'
       ) {
-        handleSearch(searchQuery as string, () => {}, queryNames[query]);
+        const values = String(rawQuery).split(',').filter(Boolean);
+        handleSearch(values, () => {}, colName);
       }
     }
   });
+
+  defineExpose({ fillContainer, resetAll: handleClearAll });
 </script>
 
 <template>
@@ -233,118 +262,142 @@
         columns: filtered if hidden or not
         scroll: sets height of table to ~90% of the window height
     -->
-  <a-table
-    class="clickable-table"
-    size="small"
-    :columns="[...columns]"
-    :data-source="[...(searchStore?.getSearchResults || [])]"
-    :pagination="false"
-    :loading="isLoading"
-    :scroll="{ y: props.paneHeight - 125, x: true }"
-    :custom-row="customRow"
-    :row-class-name="
-      (record: ProjectSearchModel, index: number, indent: number) => {
-        if (routerProjectId === record.id) {
-          return 'selected-row table-row';
-        } else {
-          return 'table-row';
-        }
-      }
-    "
-    bordered
-    @resize-column="handleResizeColumn"
-  >
-    <!-- Header of the table -->
-    <template #headerCell="{ column }">
-      <template v-if="column.key === 'name'">
-        <span>
-          <smile-outlined />
-          Name
-        </span>
+  <div ref="tableWrapperRef">
+    <a-table
+      class="clickable-table"
+      size="small"
+      :columns="[...columns]"
+      :data-source="props.dataSource"
+      :pagination="false"
+      :loading="isLoading && !isFetchingMore"
+      :scroll="{ y: props.paneHeight - 125, x: true }"
+      :custom-row="customRow"
+      :row-class-name="
+        (record: ProjectSearchModel) =>
+          routerProjectId === record.id ? 'selected-row table-row' : 'table-row'
+      "
+      bordered
+      @change="handleTableChange"
+      @resize-column="handleResizeColumn"
+    >
+      <!-- Header of the table -->
+      <template #headerCell="{ column }">
+        <template v-if="column.key === 'name'">
+          <span>
+            <smile-outlined />
+            Name
+          </span>
+        </template>
       </template>
-    </template>
 
-    <!--
+      <!--
             Search function, when Search icon is clicked a box opens
             where you can input a string and filter the table with it
         -->
-    <template
-      #customFilterDropdown="{
-        setSelectedKeys,
-        selectedKeys,
-        confirm,
-        clearFilters,
-        column,
-      }"
-    >
-      <div style="padding: 8px">
-        <!-- Input field for search, filters table from input when enter is pressed -->
-        <a-input
-          ref="searchInput"
-          :placeholder="`Search ${column.dataIndex}`"
-          :value="selectedKeys[0]"
-          style="width: 188px; margin-bottom: 8px; display: block"
-          @change="
-            (e: any) => setSelectedKeys(e.target.value ? [e.target.value] : [])
-          "
-          @press-enter="
-            handleSearch(selectedKeys[0], confirm, column.dataIndex)
-          "
-        />
-        <!-- Search button, filters table from input when clicked -->
-        <a-button
-          type="primary"
-          size="small"
-          style="width: 90px; margin-right: 8px"
-          @click="handleSearch(selectedKeys[0], confirm, column.dataIndex)"
-        >
-          <template #icon>
-            <SearchOutlined />
-          </template>
-          Search
-        </a-button>
-        <!-- Reset button, resets filter when clicked -->
-        <a-button
-          size="small"
-          style="width: 90px"
-          @click="handleReset(clearFilters, column.dataIndex)"
-        >
-          Reset
-        </a-button>
-      </div>
-    </template>
+      <template
+        #customFilterDropdown="{
+          setSelectedKeys,
+          selectedKeys,
+          confirm,
+          clearFilters,
+          column,
+        }"
+      >
+        <div style="padding: 8px; width: 240px" @keydown.stop>
+          <div style="display: flex; gap: 8px; margin-bottom: 8px">
+            <a-button
+              type="primary"
+              size="small"
+              style="flex: 1"
+              @click="
+                handleSearch(
+                  selectedKeys as string[],
+                  confirm,
+                  column.dataIndex,
+                )
+              "
+            >
+              <template #icon>
+                <SearchOutlined />
+              </template>
+              Search
+            </a-button>
+            <a-button
+              size="small"
+              style="flex: 1"
+              @click="handleReset(clearFilters, column.dataIndex)"
+            >
+              Reset
+            </a-button>
+          </div>
 
-    <!-- Search icon, changes color when filter is applied -->
-    <template #customFilterIcon="{ filtered }">
-      <search-outlined :style="{ color: filtered ? '#108ee9' : undefined }" />
-    </template>
+          <PaginatedSelect
+            v-if="(column as SearchableColumn).paginatedFilter"
+            mode="multiple"
+            :value="selectedKeys as string[]"
+            :placeholder="
+              (column as SearchableColumn).paginatedFilter!.placeholder ??
+              `Filter ${column.title}`
+            "
+            :fetch-page="
+              (column as SearchableColumn).paginatedFilter!.fetchPage
+            "
+            :map-option="
+              (column as SearchableColumn).paginatedFilter!.mapOption
+            "
+            @update:value="(vals) => setSelectedKeys((vals as string[]) ?? [])"
+          />
+          <a-input
+            v-else
+            ref="searchInput"
+            :placeholder="`Search ${column.title}`"
+            :value="selectedKeys[0]"
+            style="display: block"
+            @change="
+              (e: any) =>
+                setSelectedKeys(e.target.value ? [e.target.value] : [])
+            "
+            @press-enter="
+              handleSearch(selectedKeys as string[], confirm, column.dataIndex)
+            "
+          />
+        </div>
+      </template>
+      <!-- Search icon, changes color when filter is applied -->
+      <template #customFilterIcon="{ filtered }">
+        <search-outlined :style="{ color: filtered ? '#108ee9' : undefined }" />
+      </template>
 
-    <!-- body of the table with all data entries -->
-    <template #bodyCell="{ text, record, column }">
-      <a-flex style="justify-content: center; flex-wrap: wrap; gap: 0.5em">
-        {{ text }}
+      <!-- body of the table with all data entries -->
+      <template #bodyCell="{ text, record, column }">
+        <a-flex style="justify-content: center; flex-wrap: wrap; gap: 0.5em">
+          {{ text }}
 
-        <a-tag
-          v-if="(column as SearchableColumn).hasTags"
-          :color="
-            (column as SearchableColumn).getTagColor?.(record) || 'default'
-          "
-        >
-          {{ record.ismsLevel.replace('_', ' ') }}
-        </a-tag>
-        <a-tag
-          v-if="(column as SearchableColumn).hasTags && record.isEoC"
-          color="blue"
-        >
-          EoC
-        </a-tag>
-        <div
-          v-if="(column as SearchableColumn).hasTags"
-          style="margin-right: auto"
-        />
-      </a-flex>
-    </template>
-  </a-table>
+          <a-tag
+            v-if="(column as SearchableColumn).hasTags"
+            :color="
+              (column as SearchableColumn).getTagColor?.(record) || 'default'
+            "
+          >
+            {{ record.ismsLevel.replace('_', ' ') }}
+          </a-tag>
+          <a-tag
+            v-if="(column as SearchableColumn).hasTags && record.isEoC"
+            color="blue"
+          >
+            EoC
+          </a-tag>
+          <div
+            v-if="(column as SearchableColumn).hasTags"
+            style="margin-right: auto"
+          />
+        </a-flex>
+      </template>
+    </a-table>
+    <div v-if="isFetchingMore" class="load-more-spinner">
+      <a-spin size="small" />
+    </div>
+  </div>
 </template>
 
 <style scoped>
@@ -362,5 +415,11 @@
 
   .clickable-table :deep(.table-row.selected-row td) {
     background: v-bind('token.colorHighlight') !important;
+  }
+
+  .load-more-spinner {
+    display: flex;
+    justify-content: center;
+    padding: 8px 0;
   }
 </style>

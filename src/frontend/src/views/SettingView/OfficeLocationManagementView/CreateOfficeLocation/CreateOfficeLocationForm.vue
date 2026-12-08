@@ -4,7 +4,6 @@
   import { reactive, toRaw } from 'vue';
   import type { RulesObject } from '@/components/Form/types';
   import type { CreateOfficeLocationFormData } from './CreateOfficeLocationFormData.ts';
-  import { CreateIsUniqueOfficeLocationName } from '@/utils/form/userValidation.ts';
   import type { CreateOfficeLocationModel } from '@/models/OfficeLocation/CreateOfficeLocationModel.ts';
   import type { OfficeLocationStore } from '@/store/OfficeLocationStore.ts';
 
@@ -48,15 +47,7 @@
     reactive<CreateOfficeLocationFormData>(initialValues);
 
   const rulesRef = reactive<RulesObject<CreateOfficeLocationFormData>>({
-    officeLocationName: [
-      {
-        required: true,
-        message: 'Please insert an unique office location name.',
-        validator: CreateIsUniqueOfficeLocationName(officeLocationStore),
-        trigger: 'change',
-        type: 'string',
-      },
-    ],
+    officeLocationName: [],
     inputsDisabled: [
       {
         required: false,

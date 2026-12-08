@@ -29,6 +29,7 @@ import {
 } from '../models/index';
 
 export interface OfficeLocationsGetRequest {
+  name?: string;
   limit?: number;
   cursor?: string;
 }
@@ -60,6 +61,7 @@ export interface OfficeLocationsApiInterface {
   /**
    *
    * @summary Gets all Office Locations.
+   * @param {string} [name]
    * @param {number} [limit]
    * @param {string} [cursor]
    * @param {*} [options] Override http request option.
@@ -180,6 +182,10 @@ export class OfficeLocationsApi
     initOverrides?: RequestInit | runtime.InitOverrideFunction,
   ): Promise<runtime.ApiResponse<GetOfficeLocationResponseGetListResponse>> {
     const queryParameters: any = {};
+
+    if (requestParameters['name'] != null) {
+      queryParameters['name'] = requestParameters['name'];
+    }
 
     if (requestParameters['limit'] != null) {
       queryParameters['limit'] = requestParameters['limit'];

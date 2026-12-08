@@ -1,5 +1,5 @@
 <script setup lang="ts">
-  import { computed, ref } from 'vue';
+  import { computed, inject, reactive, ref } from 'vue';
   import {
     FontColorsOutlined,
     PlusOutlined,
@@ -9,44 +9,46 @@
     SwapOutlined,
     TeamOutlined,
   } from '@ant-design/icons-vue';
-  import type { UnwrapRef } from 'vue';
   import type { CreateProjectModel } from '@/models/Project';
   import type { FloatButtonModel } from '@/components/Button/FloatButtonModel';
   import { useProjectStore, useTeamStore, useCompanyStore } from '@/store';
   import { projectRoutingSymbol } from '@/store/injectionSymbols';
   import { useThemeToken } from '@/utils/hooks';
   import { App } from 'ant-design-vue';
-  import { storeToRefs } from 'pinia';
-  import type { SelectValue } from 'ant-design-vue/es/select';
   import { ResourceActions } from '@/models/utils';
+  import type { CompanyModel } from '@/models/Company';
+  import type { TeamModel } from '@/models/Team';
+
   const { notification } = App.useApp();
   const token = useThemeToken();
 
   const open = ref<boolean>(false);
 
-  // Form- and Stateconfiguration
   const formRef = ref();
   const labelCol = { style: { width: '150px' } };
   const wrapperCol = { span: 14 };
   const cancelFetch = ref<boolean>();
 
-  // TableStore to refetch Table after Project was added
-
   const projectStore = useProjectStore();
-
   const teamStore = useTeamStore();
-
   const companyStore = useCompanyStore();
-
-  const { getTeams } = storeToRefs(teamStore);
-
-  const { getCompanies } = storeToRefs(companyStore);
 
   const { setProjectId } = inject(projectRoutingSymbol)!;
 
   const isAdding = computed(() => projectStore.getIsLoadingAdd);
 
-  const formState: UnwrapRef<CreateProjectModel> = reactive({
+  interface CreateProjectFormState extends Omit<
+    CreateProjectModel,
+    'companyId' | 'teamId'
+  > {
+    businessUnit: string;
+    department: string;
+    offerId: string;
+    companyId: number | undefined;
+    teamId: number | undefined;
+  }
+
+  const formState = reactive<CreateProjectFormState>({
     projectName: '',
     businessUnit: '',
     department: '',
@@ -56,7 +58,7 @@
     ismsLevel: 'NORMAL',
     isArchived: false,
     teamId: undefined,
-    companyId: 0,
+    companyId: undefined,
     isEoC: false,
     notes: '',
   });
@@ -78,7 +80,6 @@
     tooltip: 'Click here to create a new project',
   };
 
-  // opens modal when plus sign is clicked
   const showModal = () => {
     open.value = true;
   };
@@ -92,7 +93,6 @@
     formState.isEoC = false;
   };
 
-  // checks for correct input
   const handleOk = () => {
     cancelFetch.value = false;
     formRef.value
@@ -105,14 +105,13 @@
       });
   };
 
-  // sends PUT request to the backend
   const submit = async () => {
     const projectData: CreateProjectModel = {
       projectName: formState.projectName,
       teamId: formState.teamId!,
       clientName: formState.clientName,
       isArchived: false,
-      companyId: formState.companyId,
+      companyId: formState.companyId!,
       companyState: formState.companyState,
       ismsLevel: formState.ismsLevel,
       isEoC: formState.isEoC,
@@ -120,13 +119,16 @@
     };
 
     try {
-      await projectStore.create(projectData);
+      const newProjectId = await projectStore.create(projectData);
       notification.success({
         message: 'Success!',
         description: 'Project created successfully.',
       });
       resetModal();
       closeModal();
+      if (newProjectId !== undefined) {
+        setProjectId(newProjectId);
+      }
     } catch (error) {
       notification.error({
         message: 'Error!',
@@ -134,67 +136,7 @@
       });
       return;
     }
-    open.value = false;
-    await projectStore.fetchAll();
-    const projects = projectStore.getProjects;
-    const newProject = projects.find(
-      (project) => project.projectName === projectData.projectName,
-    );
-    setProjectId(newProject?.id ?? undefined);
   };
-
-  // mapping team name on the select input -> id / id -> name
-  const selectedTeamForSelect = computed<SelectValue>({
-    get() {
-      if (formState.teamId === undefined || formState.teamId === null) {
-        return undefined;
-      }
-      const name = teamStore.getNameToId(formState.teamId);
-      return name;
-    },
-    set(newValue: SelectValue) {
-      if (newValue === undefined || newValue === null) {
-        formState.teamId = undefined;
-      } else if (typeof newValue === 'string') {
-        const id = teamStore.getIdToName(newValue);
-        formState.teamId = id;
-      } else {
-        console.warn(
-          'Unexpected newValue type for selectedTeamForSelect:',
-          newValue,
-        );
-        formState.teamId = undefined;
-      }
-    },
-  });
-
-  const selectedCompanyForSelect = computed<SelectValue>({
-    get() {
-      if (
-        formState.companyId === undefined ||
-        formState.companyId === null ||
-        formState.companyId === 0
-      ) {
-        return undefined;
-      }
-      const name = companyStore.getNameToId(formState.companyId);
-      return name;
-    },
-    set(newValue: SelectValue) {
-      if (newValue === undefined || newValue === null) {
-        formState.companyId = 0;
-      } else if (typeof newValue === 'string') {
-        const id = companyStore.getIdToName(newValue);
-        formState.companyId = id ?? 0;
-      } else {
-        console.warn(
-          'Unexpected newValue type for selectedCompanyForSelect:',
-          newValue,
-        );
-        formState.companyId = 0;
-      }
-    },
-  });
 </script>
 
 <template>
@@ -260,26 +202,27 @@
             },
           ]"
         >
-          <a-select
-            v-model:value="selectedCompanyForSelect"
+          <PaginatedSelect
+            v-model:value="formState.companyId"
             placeholder="Company"
             class="company-select"
-            show-search
-            allow-clear
+            style="width: 100%"
             data-test="company-id-select"
-            :get-popup-container="(triggerNode) => triggerNode.parentNode"
+            :get-popup-container="
+              (triggerNode: HTMLElement) => triggerNode.parentNode
+            "
+            :fetch-page="companyStore.fetchPage"
+            :map-option="
+              (c: CompanyModel) => ({
+                label: c.companyName,
+                value: c.id,
+              })
+            "
           >
             <template #suffixIcon>
               <TrademarkOutlined class="icon" />
             </template>
-            <a-select-option
-              v-for="(company, index) in getCompanies"
-              :key="company.companyName"
-              :value="company.companyName"
-              :data-testid="'company-select-' + index"
-              >{{ company.companyName }}</a-select-option
-            >
-          </a-select>
+          </PaginatedSelect>
         </a-form-item>
         <a-form-item name="companyState" :rules="[{ required: true }]">
           <a-select
@@ -307,29 +250,35 @@
           </a-select>
         </a-form-item>
         <a-form-item name="teamId" :rules="[{ required: false }]">
-          <a-select
-            v-model:value="selectedTeamForSelect"
+          <PaginatedSelect
+            :value="formState.teamId"
             placeholder="Team"
             class="team-select"
-            show-search
-            allow-clear
+            style="width: 100%"
             data-test="team-id-select"
-            :get-popup-container="(triggerNode) => triggerNode.parentNode"
+            :get-popup-container="
+              (triggerNode: HTMLElement) => triggerNode.parentNode
+            "
+            :fetch-page="teamStore.fetchPage"
+            :map-option="
+              (t: TeamModel) => ({
+                label: t.teamName,
+                value: t.id,
+              })
+            "
+            :extra-options="[
+              { label: 'No Team', value: null as unknown as number },
+            ]"
+            @update:value="
+              (val) => {
+                formState.teamId = (val as number | null) ?? undefined;
+              }
+            "
           >
             <template #suffixIcon>
               <TeamOutlined class="icon" />
             </template>
-            <a-select-option :value="undefined">{{
-              'No Team'
-            }}</a-select-option>
-            <a-select-option
-              v-for="(team, index) in getTeams"
-              :key="team.teamName"
-              :value="team.teamName"
-              :data-testid="'team-select-' + index"
-              >{{ team.teamName }}</a-select-option
-            >
-          </a-select>
+          </PaginatedSelect>
         </a-form-item>
         <a-form-item name="isEoC" :rules="[{ required: true }]">
           <a-checkbox
