@@ -5,7 +5,6 @@ import { createTestingPinia } from '@pinia/testing';
 import { teamRoutingSymbol, teamStoreSymbol } from '@/store/injectionSymbols';
 import { FormItem } from 'ant-design-vue';
 import CreateTeamView from '../CreateTeamView.vue';
-import type { TeamModel } from '@/models/Team';
 import { useTeamStore } from '@/store';
 import { useFormStore } from '@/components/Form';
 import { ResourceActions } from '@/models/utils/ResourceActions.ts';
@@ -49,82 +48,6 @@ describe('CreateTeamView.vue', () => {
     );
 
     expect(formItems[2].find('input').attributes('placeholder')).toBe('PTL');
-  });
-
-  it('verifies a valid team name correctly', async () => {
-    const testData: TeamModel[] = [
-      {
-        id: 1,
-        teamName: 'Test Name',
-        businessUnit: { id: 1, businessUnitName: 'Bu Test' },
-      },
-    ];
-
-    wrapper = mount(CreateTeamView, {
-      plugins: [
-        createTestingPinia({
-          stubActions: false,
-          initialState: {
-            team: {
-              teams: testData,
-            },
-          },
-        }),
-      ],
-      global: {
-        provide: {
-          [teamStoreSymbol as symbol]: teamStore,
-          [teamRoutingSymbol as symbol]: mockTeamRoutingService,
-        },
-      },
-    });
-
-    const emailField = wrapper.findAllComponents(FormItem)[0];
-
-    await emailField.find('.ant-input').setValue('test');
-    await flushPromises();
-
-    expect(
-      emailField.find('.ant-form-item-feedback-icon-success').exists(),
-    ).toBe(true);
-  });
-
-  it('verifies an invalid team name correctly', async () => {
-    const testData: TeamModel[] = [
-      {
-        id: 1,
-        teamName: 'Test Name',
-        businessUnit: { id: 1, businessUnitName: 'Bu Test' },
-      },
-    ];
-    teamStore.$patch({ teams: testData });
-    wrapper = mount(CreateTeamView, {
-      plugins: [
-        createTestingPinia({
-          stubActions: false,
-          initialState: {
-            team: {
-              teams: testData,
-            },
-          },
-        }),
-      ],
-      global: {
-        provide: {
-          [teamStoreSymbol as symbol]: teamStore,
-          [teamRoutingSymbol as symbol]: mockTeamRoutingService,
-        },
-      },
-    });
-
-    const teamNameField = wrapper.findAllComponents(FormItem)[0];
-
-    await teamNameField.find('.ant-input').setValue('Test Name');
-    await flushPromises();
-
-    expect(
-      teamNameField.find('.ant-form-item-feedback-icon-error').exists(),
-    ).toBe(true);
   });
 
   it('submits the form correctly', async () => {

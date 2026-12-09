@@ -1,10 +1,13 @@
-import { mount, flushPromises } from '@vue/test-utils';
-import { describe, it, expect, vi } from 'vitest';
+import { reactive } from 'vue';
+import {
+  enableAutoUnmount,
+  flushPromises,
+  mount,
+  VueWrapper,
+} from '@vue/test-utils';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import SearchBar from '../SearchBar.vue';
-import { useSearchStore } from '@/store';
-import { createTestingPinia } from '@pinia/testing';
 import router from '@/router';
-import { createPinia, setActivePinia } from 'pinia';
 
 vi.mock('vue-auth3', () => ({
   useAuth: () => ({
@@ -14,57 +17,51 @@ vi.mock('vue-auth3', () => ({
 }));
 
 describe('SearchBar.vue', () => {
-  setActivePinia(createPinia());
+  enableAutoUnmount(afterEach);
 
-  const searchStoreSymbol = Symbol('searchStoreSym');
-  const searchStore = useSearchStore('test');
-
-  const wrapper = mount(SearchBar, {
-    plugins: [
-      createTestingPinia({
-        stubActions: false,
-      }),
-    ],
-    global: {
-      plugins: [router],
-      provide: {
-        [searchStoreSymbol as symbol]: searchStore,
+  const generateWrapper = (initialValue = '') => {
+    const state = reactive({ value: initialValue });
+    let wrapper: VueWrapper | undefined;
+    wrapper = mount(SearchBar, {
+      global: {
+        plugins: [router],
       },
-    },
-    propsData: {
-      searchStoreSymbol: searchStoreSymbol,
-    },
-  });
-
-  beforeEach(() => {
-    // Reset mock before each test
+      props: {
+        value: state.value,
+        'onUpdate:value': (val: string) => {
+          state.value = val;
+          wrapper?.setProps({ value: val });
+        },
+      },
+    });
+    if (state.value !== initialValue) {
+      wrapper.setProps({ value: state.value });
+    }
+    return wrapper;
+  };
+  beforeEach(async () => {
     vi.clearAllMocks();
     sessionStorage.clear();
+    await router.push({ path: '/', query: {} });
+    await router.isReady();
   });
 
   it('renders correctly', () => {
+    const wrapper = generateWrapper();
     expect(wrapper.exists()).toBe(true);
   });
 
   it('binds input value correctly to v-model', async () => {
+    const wrapper = generateWrapper();
     const input = wrapper.find('input');
     await input.setValue('Test');
 
     expect(input.element.value).toBe('Test');
-  });
-
-  it('calls searchStore when the user provides input', async () => {
-    const input = wrapper.find('input');
-    await input.setValue('Test');
-
-    // wait for all asynchronous calls to complete
-    await wrapper.vm.$nextTick();
-    await wrapper.vm.$nextTick();
-
-    expect(searchStore.getSearchQuery).toBe('Test');
+    expect(wrapper.emitted('update:value')?.[0]).toEqual(['Test']);
   });
 
   it('stores the input in the searchStorage', async () => {
+    const wrapper = generateWrapper();
     const input = wrapper.find('input');
     await input.setValue('Test1');
 
@@ -75,79 +72,41 @@ describe('SearchBar.vue', () => {
     expect(searchQuery).toBe('Test1');
   });
 
-  it('reset the searchBar when using the searchStore reset ', async () => {
+  it('updates and resets input when value prop changes', async () => {
+    const wrapper = generateWrapper('C');
     const input = wrapper.find('input');
-    input.setValue('C');
-    await flushPromises();
 
-    expect(searchStore.getSearchQuery).toBe('C');
     expect(input.element.value).toBe('C');
 
-    searchStore.reset();
+    await wrapper.setProps({ value: '' });
     await flushPromises();
-    expect(searchStore.getSearchQuery).toBe('');
+
     expect(input.element.value).toBe('');
   });
 
-  it('add query to router when searching', async () => {
-    await router.isReady();
-
-    const wrapper = mount(SearchBar, {
-      plugins: [
-        createTestingPinia({
-          stubActions: false,
-        }),
-      ],
-      global: {
-        provide: {
-          [searchStoreSymbol as symbol]: searchStore,
-        },
-        plugins: [router],
-      },
-      propsData: {
-        searchStoreSymbol: searchStoreSymbol,
-      },
-    });
-
+  it('adds query to router when searching', async () => {
+    const wrapper = generateWrapper();
     const input = wrapper.find('input');
     await input.setValue('Test1');
     await flushPromises();
 
     expect(router.currentRoute.value.query.searchQuery).toBe('Test1');
-    wrapper.unmount();
   });
 
-  it('sets the default value and calls searchStore with query in URL', async () => {
+  it('emits initial value and updates storage from query in URL', async () => {
     await router.push({
       path: '/',
       query: { searchQuery: 'Test2' },
     });
     await router.isReady();
 
-    const wrapper = mount(SearchBar, {
-      global: {
-        plugins: [router],
-      },
-    });
-
-    const input = wrapper.find('input');
+    const wrapper = generateWrapper();
     await flushPromises();
 
-    expect(input.element.value).toBe('Test2');
-
-    const searchStore = useSearchStore('test');
-    const symbol = Symbol('searchStoreSym');
-
-    mount(SearchBar, {
-      global: {
-        plugins: [createTestingPinia(), router],
-        provide: {
-          [symbol as symbol]: searchStore,
-        },
-      },
-      propsData: { searchStoreSymbol: symbol },
-    });
-
-    expect(searchStore.getSearchQuery).toBe('Test2');
+    expect(wrapper.emitted('update:value')?.[0]).toEqual(['Test2']);
+    expect(wrapper.find('input').element.value).toBe('Test2');
+    expect(
+      JSON.parse(sessionStorage.getItem('searchStorage')!).searchQuery,
+    ).toBe('Test2');
   });
 });

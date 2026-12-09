@@ -9,7 +9,6 @@ import {
   useGlobalPluginStore,
   usePluginStore,
 } from '@/store';
-import { Button } from 'ant-design-vue';
 import type { GlobalPluginModel } from '@/models/GlobalPlugin';
 import {
   authStoreSymbol,
@@ -91,10 +90,16 @@ const piniaOptions: Parameters<typeof createTestingPinia>[0] = {
 vi.mock('@/store/GlobalPluginStore', async (importOriginal) => {
   return {
     ...(await importOriginal<typeof import('@/store/GlobalPluginStore')>()),
-    useGlobalPluginStore: (pinia = testingPinia) => {
+    useGlobalPluginStore: () => {
       return useStore<GlobalPluginStore>('globalPlugin', {
         state: {
-          globalPlugins: testData,
+          globalPlugins: [testData[1]],
+          isLoadingGlobalPlugins: false,
+          isLoadingDelete: false,
+          isFetchingMore: false,
+          cursor: null,
+          isArchived: false,
+          searchQuery: '',
         },
         getters: {
           getGlobalPlugins() {
@@ -103,18 +108,49 @@ vi.mock('@/store/GlobalPluginStore', async (importOriginal) => {
           getPermissions() {
             return [ResourceActions.Create];
           },
+          getIsLoadingGlobalPlugins() {
+            return this.isLoadingGlobalPlugins;
+          },
+          getIsLoadingDelete() {
+            return this.isLoadingDelete;
+          },
+          getIsFetchingMore() {
+            return this.isFetchingMore;
+          },
+          getCursor() {
+            return this.cursor;
+          },
+          getIsArchived() {
+            return this.isArchived;
+          },
+          getSearchQuery() {
+            return this.searchQuery;
+          },
         },
         actions: {
           fetch: vi.fn(),
-          fetchAll: vi.fn(),
+          fetchAll: vi.fn(async function (this: {
+            isArchived: boolean;
+            globalPlugins: GlobalPluginModel[];
+          }) {
+            this.globalPlugins = this.isArchived
+              ? [testData[0]]
+              : [testData[1]];
+          }),
           refreshAuth: vi.fn(),
-          setGlobalPlugins(plugins) {
+          setSearchQuery(query: string) {
+            this.searchQuery = query;
+          },
+          setIsArchived(status: boolean) {
+            this.isArchived = status;
+          },
+          setGlobalPlugins(plugins: GlobalPluginModel[]) {
             this.globalPlugins = plugins;
           },
-          async archive(id) {
+          async archive() {
             this.globalPlugins = testDataArchive;
           },
-          async unarchive(id) {
+          async unarchive() {
             this.globalPlugins = testDataReactivate;
           },
           delete: vi.fn().mockImplementation(() => {}),
@@ -147,15 +183,14 @@ describe('GlobalPluginsView.vue', () => {
   it('renders the fetched Plugins, but not the archived ones', async () => {
     const wrapper = generateWrapper();
     await flushPromises();
-    expect(globalPluginStore.getGlobalPlugins).toMatchObject(testData);
     expect(wrapper.findAll('.ant-list-item')).toHaveLength(1);
     expect(wrapper.find('.ant-list-item').text()).toBe('Plugin 2plugin2.de');
   });
 
   it('switches to archived plugins when clicking the button', async () => {
     const wrapper = generateWrapper();
-    const archiveButton = wrapper.findComponent(Button);
-    await archiveButton.trigger('click');
+    await flushPromises();
+    await wrapper.find('.anticon-inbox').trigger('click');
     await flushPromises();
 
     expect(wrapper.findAll('.ant-list-item')).toHaveLength(1);
@@ -171,9 +206,10 @@ describe('GlobalPluginsView.vue', () => {
     expect(wrapper.findAll('.ant-list-item')).toHaveLength(1);
     expect(spy).toHaveBeenCalledTimes(0);
 
-    //toggles archived plugins and reactivates the first one
     await wrapper.find('.anticon-inbox').trigger('click');
+    await flushPromises();
     await wrapper.find('.anticon-undo').trigger('click');
+    await flushPromises();
 
     expect(wrapper.findAll('.ant-list-item')).toHaveLength(2);
     expect(spy).toHaveBeenCalledOnce();

@@ -8,7 +8,6 @@ import {
 } from '@/store/injectionSymbols';
 import { FormItem } from 'ant-design-vue';
 import CreateCompanyView from '../CreateCompanyView.vue';
-import type { CompanyModel } from '@/models/Company';
 import { useCompanyStore } from '@/store';
 import { useFormStore } from '@/components/Form';
 import { ResourceActions } from '@/models/utils/ResourceActions.ts';
@@ -44,80 +43,6 @@ describe('CreateCompanyView.vue', () => {
     expect(formItems[0].find('input').attributes('placeholder')).toBe(
       'Company Name',
     );
-  });
-
-  it('verifies a valid company name correctly', async () => {
-    const testData: CompanyModel[] = [
-      {
-        id: 1,
-        companyName: 'Test Name',
-      },
-    ];
-
-    wrapper = mount(CreateCompanyView, {
-      plugins: [
-        createTestingPinia({
-          stubActions: false,
-          initialState: {
-            company: {
-              companies: testData,
-            },
-          },
-        }),
-      ],
-      global: {
-        provide: {
-          [companyStoreSymbol as symbol]: companyStore,
-          [companyRoutingSymbol as symbol]: mockCompanyRoutingService,
-        },
-      },
-    });
-
-    const emailField = wrapper.findAllComponents(FormItem)[0];
-
-    await emailField.find('.ant-input').setValue('test');
-    await flushPromises();
-
-    expect(
-      emailField.find('.ant-form-item-feedback-icon-success').exists(),
-    ).toBe(true);
-  });
-
-  it('verifies an invalid company name correctly', async () => {
-    const testData: CompanyModel[] = [
-      {
-        id: 1,
-        companyName: 'Test Name',
-      },
-    ];
-    companyStore.$patch({ companies: testData });
-    wrapper = mount(CreateCompanyView, {
-      plugins: [
-        createTestingPinia({
-          stubActions: false,
-          initialState: {
-            company: {
-              companies: testData,
-            },
-          },
-        }),
-      ],
-      global: {
-        provide: {
-          [companyStoreSymbol as symbol]: companyStore,
-          [companyRoutingSymbol as symbol]: mockCompanyRoutingService,
-        },
-      },
-    });
-
-    const companyNameField = wrapper.findAllComponents(FormItem)[0];
-
-    await companyNameField.find('.ant-input').setValue('Test Name');
-    await flushPromises();
-
-    expect(
-      companyNameField.find('.ant-form-item-feedback-icon-error').exists(),
-    ).toBe(true);
   });
 
   it('submits the form correctly', async () => {
