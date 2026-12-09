@@ -462,12 +462,8 @@ Settings View - Global Billing Management
 ![Settings View - Global Billing Management Light](./screenshots/global-billing-management-view-light.png)
 
 Settings View - Global Billing Creation
-![Settings View - Global Billing Creation Dark](./screenshots/global-billing-management-creation-view-dark.png)
-![Settings View - Global Billing Creation Light](./screenshots/global-billing-management-creation-view-light.png)
-
-Settings View - Global Billing Edit
-![Settings View - Global Billing Edit Dark](./screenshots/global-billing-management-edit-view-dark.png)
-![Settings View - Global Billing Edit Light](./screenshots/global-billing-management-edit-view-light.png)
+![Settings View - Global Billing Creation Dark](./screenshots/global-billing-creation-view-dark.png)
+![Settings View - Global Billing Creation Light](./screenshots/global-billing-creation-view-light.png)
 
 Settings View - Global Logs
 ![Settings View - Global Logs Dark](./screenshots/global-logs-view-dark.png)
