@@ -4,11 +4,12 @@
   import { reactive, toRaw } from 'vue';
   import type { RulesObject } from '@/components/Form/types';
   import type { CreateTeamFormData } from './CreateTeamFormData.ts';
-  import { CreateIsUniqueTeamName } from '@/utils/form/userValidation.ts';
+
   import type { CreateTeamModel } from '@/models/Team/CreateTeamModel.ts';
   import type { TeamStore } from '@/store/TeamStore.ts';
   import { useBusinessUnitStore } from '@/store/BusinessUnitStore.ts';
-  import { storeToRefs } from 'pinia';
+
+  import type { BusinessUnitModel } from '@/models/BusinessUnit/BusinessUnitModel.ts';
 
   const { formStore, initialValues, teamStore } = defineProps<{
     formStore: FormStore;
@@ -17,19 +18,6 @@
   }>();
   const { notification } = App.useApp();
   const buStore = useBusinessUnitStore();
-
-  const { getBusinessUnits } = storeToRefs(buStore);
-
-  interface SelectOption {
-    value?: string | number | null;
-    name?: string;
-    [key: string]: unknown;
-  }
-
-  const filterOption = (input: string, option?: SelectOption): boolean => {
-    if (!option?.name) return false;
-    return option.name.toLowerCase().includes(input.toLowerCase());
-  };
 
   const emit = defineEmits<(e: 'newId', id: number) => void>();
   const onSubmit: FormSubmitType = async (fields) => {
@@ -67,15 +55,7 @@
   const dynamicValidateForm = reactive<CreateTeamFormData>(initialValues);
 
   const rulesRef = reactive<RulesObject<CreateTeamFormData>>({
-    teamName: [
-      {
-        required: true,
-        message: 'Please insert an unique team name.',
-        validator: CreateIsUniqueTeamName(teamStore),
-        trigger: 'change',
-        type: 'string',
-      },
-    ],
+    teamName: [],
     ptl: [
       {
         required: false,
@@ -130,23 +110,19 @@
       :whitespace="false"
       :rules="rulesRef.businessUnit"
     >
-      <a-select
+      <PaginatedSelect
         id="inputCreateTeamBusinessUnit"
         v-model:value="dynamicValidateForm.businessUnit"
         placeholder="Business Unit"
         :disabled="dynamicValidateForm.inputsDisabled"
-        show-search
-        :filter-option="filterOption"
-      >
-        <a-select-option
-          v-for="bu in getBusinessUnits"
-          :key="bu.id"
-          :value="bu.id"
-          :name="bu.businessUnitName"
-        >
-          {{ bu.businessUnitName }}
-        </a-select-option>
-      </a-select>
+        :fetch-page="(p) => buStore.fetchPage(p)"
+        :map-option="
+          (bu: BusinessUnitModel) => ({
+            label: bu.businessUnitName,
+            value: bu.id,
+          })
+        "
+      />
     </a-form-item>
     <a-form-item
       has-feedback

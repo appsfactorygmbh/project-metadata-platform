@@ -14,9 +14,12 @@ import type { ResourceActions } from '@/models/utils';
 type StoreState = {
   officeLocations: OfficeLocationModel[];
   officeLocation: OfficeLocationModel | undefined;
-
+  searchQuery: string;
   isLoadingOfficeLocation: boolean;
   isLoadingOfficeLocations: boolean;
+  cursor: string | null;
+  isFetchingMore: boolean;
+  limit: number | undefined;
 };
 
 type StoreGetters = {
@@ -26,11 +29,22 @@ type StoreGetters = {
   getOfficeLocationNames: () => string[];
   getIsLoadingOfficeLocations: () => boolean;
   getIsLoadingOfficeLocation: () => boolean;
+  getCursor: () => string | null;
+  getIsFetchingMore: () => boolean;
+  getSearchQuery: () => string;
 };
 
 type StoreActions = {
   refreshAuth: () => void;
-  fetchAll: () => Promise<void>;
+  setSearchQuery: (query: string) => void;
+  fetchAll: (reset?: boolean) => Promise<void>;
+  fetchPage: (params?: {
+    name?: string;
+    cursor?: string | null;
+    limit?: number;
+  }) => Promise<OfficeLocationListModel>;
+  setCursor: (cursor: string | null) => void;
+  setFetchingMore: (status: boolean) => void;
   fetch: (officeLocationId: number) => Promise<void>;
   create: (officeLocationCreate: CreateOfficeLocationModel) => Promise<number>;
   update: (
@@ -61,9 +75,12 @@ export const useOfficeLocationStore = (pinia: Pinia = piniaInstance): Store => {
       state: {
         officeLocations: [],
         officeLocation: undefined,
-
+        searchQuery: '',
         isLoadingOfficeLocations: false,
         isLoadingOfficeLocation: false,
+        cursor: null,
+        isFetchingMore: false,
+        limit: Number(import.meta.env.VITE_LIST_PAGINATION_LIMIT) || undefined,
       },
 
       getters: {
@@ -86,6 +103,15 @@ export const useOfficeLocationStore = (pinia: Pinia = piniaInstance): Store => {
         },
         getPermissions(): ResourceActions[] {
           return this.permissions;
+        },
+        getCursor(): string | null {
+          return this.cursor;
+        },
+        getIsFetchingMore(): boolean {
+          return this.isFetchingMore;
+        },
+        getSearchQuery(): string {
+          return this.searchQuery;
         },
       },
 
@@ -115,6 +141,16 @@ export const useOfficeLocationStore = (pinia: Pinia = piniaInstance): Store => {
         setOfficeLocation(officeLocation: OfficeLocationModel) {
           this.officeLocation = officeLocation;
         },
+        setCursor(cursor: string | null) {
+          this.cursor = cursor;
+        },
+        setFetchingMore(status: boolean) {
+          this.isFetchingMore = status;
+        },
+        setSearchQuery(query: string) {
+          this.searchQuery = query;
+        },
+
         async create(
           officeLocationCreate: CreateOfficeLocationModel,
         ): Promise<number> {
@@ -142,16 +178,60 @@ export const useOfficeLocationStore = (pinia: Pinia = piniaInstance): Store => {
             this.setLoadingOfficeLocation(false);
           }
         },
-        async fetchAll(): Promise<void> {
+        async fetchAll(reset = true): Promise<void> {
           try {
-            this.setLoadingOfficeLocations(true);
+            if (reset) {
+              this.setLoadingOfficeLocations(true);
+              this.setCursor(null);
+              this.setOfficeLocations([]);
+            } else {
+              this.setFetchingMore(true);
+            }
+
+            const trimmedName = this.searchQuery.trim();
+            const payload: {
+              limit: number | undefined;
+              cursor?: string;
+              name?: string;
+            } = {
+              limit: this.limit,
+              ...(trimmedName ? { name: trimmedName } : {}),
+            };
+
+            if (!reset && this.cursor) {
+              payload.cursor = this.cursor;
+            }
+
             const officeLocationsGet: OfficeLocationListModel =
-              await this.callApi('officeLocationsGet', undefined);
-            this.setOfficeLocations(officeLocationsGet.resources);
+              await this.callApi('officeLocationsGet', payload);
+
+            if (reset) {
+              this.setOfficeLocations(officeLocationsGet.resources);
+            } else {
+              this.setOfficeLocations([
+                ...this.officeLocations,
+                ...officeLocationsGet.resources,
+              ]);
+            }
+
             this.setPermissions(officeLocationsGet.permissions);
+            this.setCursor(officeLocationsGet.cursor ?? null);
           } finally {
             this.setLoadingOfficeLocations(false);
+            this.setFetchingMore(false);
           }
+        },
+        async fetchPage(params?: {
+          name?: string;
+          cursor?: string | null;
+          limit?: number;
+        }): Promise<OfficeLocationListModel> {
+          const trimmedName = params?.name?.trim();
+          return this.callApi('officeLocationsGet', {
+            limit: params?.limit ?? this.limit,
+            ...(trimmedName ? { name: trimmedName } : {}),
+            ...(params?.cursor ? { cursor: params.cursor } : {}),
+          });
         },
         async delete(officeLocationId: number): Promise<void> {
           try {

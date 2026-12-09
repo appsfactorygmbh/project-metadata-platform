@@ -1,5 +1,6 @@
 ﻿using System.Linq;
 using System.Threading.Tasks;
+using ProjectMetadataPlatform.Application.Plugins;
 using ProjectMetadataPlatform.Domain.Plugins;
 
 namespace ProjectMetadataPlatform.Application.Interfaces;
@@ -42,7 +43,7 @@ public interface IPluginRepository
     /// </summary>
     /// <param name="id">The id of the plugin</param>
     /// <returns></returns>
-    Task<Plugin?> GetPluginByIdAsync(int id);
+    Task<Plugin> GetPluginByIdAsync(int id);
 
     /// <summary>
     /// Gets a specific Project Plugin by its ids.
@@ -62,8 +63,15 @@ public interface IPluginRepository
     /// <summary>
     /// Returns all global plugins
     /// </summary>
+    /// <param name="name">Optional Name filter</param>
+    /// <param name="isArchived"> Wether to filter by the plugins archived status. </param>
+    /// <param name="cursor">Optional Cursor for Pagination.</param>
     /// <returns>Collection of all global plugins</returns>
-    Task<IQueryable<Plugin>> GetGlobalPluginsAsync();
+    Task<IQueryable<Plugin>> GetGlobalPluginsAsync(
+        string? name,
+        bool? isArchived,
+        PluginCursor? cursor
+    );
 
     /// <summary>
     /// Checks if a plugin exists.

@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
 using NUnit.Framework;
+using ProjectMetadataPlatform.Api.Common;
 using ProjectMetadataPlatform.Api.Common.Models;
 using ProjectMetadataPlatform.Api.Errors;
 using ProjectMetadataPlatform.Api.Plugins;
@@ -175,7 +176,8 @@ public class Tests
                             Plugin plugin,
                             IEnumerable<AuthorizationConstants.Actions> permissions
                         )>,
-                        IEnumerable<AuthorizationConstants.Actions>
+                        IEnumerable<AuthorizationConstants.Actions>,
+                        PluginCursor?
                     )
                 >(It.IsAny<GetGlobalPluginsQuery>(), It.IsAny<CancellationToken>())
             )
@@ -267,11 +269,12 @@ public class Tests
                             Plugin plugin,
                             IEnumerable<AuthorizationConstants.Actions> permissions
                         )>,
-                        IEnumerable<AuthorizationConstants.Actions>
+                        IEnumerable<AuthorizationConstants.Actions>,
+                        PluginCursor?
                     )
                 >(It.IsAny<GetGlobalPluginsQuery>(), It.IsAny<CancellationToken>())
             )
-            .ReturnsAsync(([], []));
+            .ReturnsAsync(([], [], null));
         var result = await _controller.GetGlobal();
 
         Assert.That(result, Is.Not.Null);
@@ -306,12 +309,18 @@ public class Tests
                             Plugin plugin,
                             IEnumerable<AuthorizationConstants.Actions> permissions
                         )>,
-                        IEnumerable<AuthorizationConstants.Actions>
+                        IEnumerable<AuthorizationConstants.Actions>,
+                        PluginCursor?
                     )
                 >(It.IsAny<GetGlobalPluginsQuery>(), It.IsAny<CancellationToken>())
             )
-            .ReturnsAsync((pluginList, []));
-        var result = await _controller.GetGlobal();
+            .ReturnsAsync((pluginList, [], new PluginCursor("Test")));
+        var result = await _controller.GetGlobal(
+            null,
+            null,
+            200,
+            CursorConverter.Encode(new PluginCursor("Cursor"))
+        );
 
         Assert.That(result.Result, Is.InstanceOf<OkObjectResult>());
 
@@ -325,6 +334,9 @@ public class Tests
         var resultValue = (
             okResult?.Value as GetListResponse<GetGlobalPluginResponse>
         )!.Resources.ToList();
+        var getGlobalPluginResponseCursor = (
+            okResult.Value as GetListResponse<GetGlobalPluginResponse>
+        )!.Cursor;
         Assert.That(resultValue, Has.Count.EqualTo(1));
 
         var resultObj = resultValue[0];
@@ -334,6 +346,47 @@ public class Tests
             Assert.That(resultObj.Id, Is.EqualTo(1));
             Assert.That(resultObj.IsArchived, Is.False);
             Assert.That(resultObj.BaseUrl, Is.EqualTo("https://plugin1.com"));
+        });
+        Assert.That(
+            getGlobalPluginResponseCursor,
+            Is.EqualTo(CursorConverter.Encode(new PluginCursor("Test")))
+        );
+    }
+
+    [Test]
+    public async Task GetGlobalPlugin_Test()
+    {
+        var plugin = new Plugin
+        {
+            Id = 1,
+            PluginName = "plugin 1",
+            IsArchived = false,
+            BaseUrl = "https://plugin1.com",
+        };
+        _mediator
+            .Setup(m =>
+                m.Send<GetGlobalPluginQuery, (Plugin, IEnumerable<AuthorizationConstants.Actions>)>(
+                    It.IsAny<GetGlobalPluginQuery>()
+                )
+            )
+            .ReturnsAsync((plugin, []));
+
+        var result = await _controller.Get(1);
+        Assert.That(result.Result, Is.InstanceOf<OkObjectResult>());
+        var okResult = result.Result as OkObjectResult;
+        Assert.Multiple(() =>
+        {
+            Assert.That(okResult!.Value, Is.Not.Null);
+            Assert.That(okResult.Value, Is.InstanceOf<GetGlobalPluginResponse?>());
+        });
+
+        var pluginResult = (okResult!.Value as GetGlobalPluginResponse)!;
+        Assert.Multiple(() =>
+        {
+            Assert.That(pluginResult.PluginName, Is.EqualTo("plugin 1"));
+            Assert.That(pluginResult.Id, Is.EqualTo(1));
+            Assert.That(pluginResult.IsArchived, Is.False);
+            Assert.That(pluginResult.BaseUrl, Is.EqualTo("https://plugin1.com"));
         });
     }
 

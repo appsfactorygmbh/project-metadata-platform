@@ -8,7 +8,6 @@ import {
 } from '@/store/injectionSymbols';
 import { FormItem, Input, Select } from 'ant-design-vue';
 import CreateApiTokenView from '../CreateApiTokenView.vue';
-import type { ApiTokenModel } from '@/models/ApiToken';
 import { useApiTokenStore } from '@/store';
 import { useFormStore } from '@/components/Form';
 import { ResourceActions } from '@/models/utils/ResourceActions.ts';
@@ -50,84 +49,6 @@ describe('CreateApiTokenView.vue', () => {
 
     const scopeSelect = wrapper.findComponent(Select);
     expect(scopeSelect.props('placeholder')).toBe('Token Scopes');
-  });
-
-  it('verifies a valid token name correctly', async () => {
-    const testData: ApiTokenModel[] = [
-      {
-        id: 1,
-        name: 'Token Name',
-        scopes: [],
-        expirationDate: new Date(),
-      },
-    ];
-
-    wrapper = mount(CreateApiTokenView, {
-      plugins: [
-        createTestingPinia({
-          stubActions: false,
-          initialState: {
-            apiToken: {
-              apiTokens: testData,
-            },
-          },
-        }),
-      ],
-      global: {
-        provide: {
-          [apiTokenStoreSymbol as symbol]: tokenStore,
-          [apiTokenRoutingSymbol as symbol]: mockApiTokenRoutingService,
-        },
-      },
-    });
-
-    const tokenField = wrapper.findAllComponents(FormItem)[0];
-
-    await tokenField.find('.ant-input').setValue('test');
-    await flushPromises();
-
-    expect(
-      tokenField.find('.ant-form-item-feedback-icon-success').exists(),
-    ).toBe(true);
-  });
-
-  it('verifies an invalid token name correctly', async () => {
-    const testData: ApiTokenModel[] = [
-      {
-        id: 1,
-        name: 'Test Name',
-        scopes: [],
-        expirationDate: new Date(),
-      },
-    ];
-
-    wrapper = mount(CreateApiTokenView, {
-      plugins: [
-        createTestingPinia({
-          stubActions: false,
-          initialState: {
-            apiToken: {
-              apiTokens: testData,
-            },
-          },
-        }),
-      ],
-      global: {
-        provide: {
-          [apiTokenStoreSymbol as symbol]: tokenStore,
-          [apiTokenRoutingSymbol as symbol]: mockApiTokenRoutingService,
-        },
-      },
-    });
-    tokenStore.$patch({ apiTokens: testData });
-    const tokenNameField = wrapper.findAllComponents(FormItem)[0];
-
-    await tokenNameField.find('.ant-input').setValue('Test Name');
-    await flushPromises();
-
-    expect(
-      tokenNameField.find('.ant-form-item-feedback-icon-error').exists(),
-    ).toBe(true);
   });
 
   it('submits the form correctly', async () => {

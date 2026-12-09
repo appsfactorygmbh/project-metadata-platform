@@ -1,23 +1,40 @@
 <script lang="ts" setup>
-  import { type SearchableColumn, SearchableTable } from '@/components/Table';
+  import {
+    type SearchableColumn,
+    SearchableTable,
+    createPaginatedFilter,
+  } from '@/components/Table';
   import { SearchBar } from '@/components/Searchbar';
   import {
     projectRoutingSymbol,
     localLogStoreSymbol,
   } from '@/store/injectionSymbols';
-  import { inject, onMounted, provide, reactive } from 'vue';
-  import { type SearchStore, useSearchStore } from '@/store/SearchStore';
+  import { inject, onMounted, reactive } from 'vue';
   import type { ProjectModel, ProjectSearchModel } from '@/models/Project';
   import { useEditing } from '@/utils/hooks/useEditing';
-  import _ from 'lodash';
-  import { useSessionStorage, useToggle, useWindowSize } from '@vueuse/core';
+  import {
+    useSessionStorage,
+    useWindowSize,
+    watchDebounced,
+  } from '@vueuse/core';
   import {
     BulbOutlined,
     InboxOutlined,
     UndoOutlined,
   } from '@ant-design/icons-vue';
-  import { usePluginStore, useProjectStore } from '@/store';
+  import {
+    useBusinessUnitStore,
+    useCompanyStore,
+    usePluginStore,
+    useProjectStore,
+    useTeamStore,
+  } from '@/store';
   import { useQuery, useThemeToken } from '@/utils/hooks';
+  import { storeToRefs } from 'pinia';
+  import { ProjectSortCharacteristic } from '@/api/generated/models/ProjectSortCharacteristic';
+  import { SortOrder } from '@/api/generated/models/SortOrder';
+  import type { SearchableTableExpose } from '@/components/Table/SearchableTableTypes';
+
   const router = useRouter();
   const token = useThemeToken();
 
@@ -32,8 +49,6 @@
     },
   });
 
-  type ProjectSearchStore = SearchStore<ProjectSearchModel>;
-
   const { stopEditing, isEditing } = useEditing();
   const { routerProjectId, routerProjectSlug, setProjectId } =
     inject(projectRoutingSymbol)!;
@@ -41,9 +56,23 @@
 
   const pluginStore = usePluginStore();
   const projectStore = useProjectStore();
-  const searchStore = useSearchStore<ProjectSearchModel>('projects');
-  const searchStoreSymbol = Symbol('projectSearchStore');
-  const isLoading = computed(() => projectStore.getIsLoadingProjects);
+  const {
+    getProjects,
+    getIsLoadingProjects: isLoading,
+    getIsFetchingMore: isFetchingMore,
+    getCursor,
+    getIsArchived: isArchived,
+  } = storeToRefs(projectStore);
+
+  const searchInput = computed({
+    get: () => projectStore.getSearchQuery,
+    set: (val: string) => {
+      searchStorage.value.searchQuery = val;
+      projectStore.setSearchQuery(val);
+    },
+  });
+
+  const tableRef = ref<SearchableTableExpose | null>(null);
 
   const toSearchModelConverter = (model: ProjectModel) => {
     return {
@@ -63,7 +92,9 @@
     };
   };
 
-  provide<ProjectSearchStore>(searchStoreSymbol, searchStore);
+  const tableData = computed(() =>
+    getProjects.value.map(toSearchModelConverter),
+  );
   const queryNames = [
     'searchQuery',
     'clientName',
@@ -80,7 +111,7 @@
   );
 
   const highlightButtonStyle = computed(() =>
-    searchQuery.isSearchQuery.value
+    searchQuery.isSearchQuery.value || projectStore.getSearchQuery
       ? { color: '#3e8ee2', width: '100%', borderColor: '#3e8ee2' }
       : {
           color: token.value.colorText,
@@ -88,74 +119,92 @@
         },
   );
 
-  const showOnlyArchived: ProjectSearchStore['filter'] = (items) =>
-    items.filter((item) => item.isArchived);
-  const showOnlyActive: ProjectSearchStore['filter'] = (items) =>
-    items.filter((item) => !item.isArchived);
-
-  const [filterType, toggleFilterType] = useToggle<'active', 'archived'>(
-    'active',
-    {
-      truthyValue: 'active',
-      falsyValue: 'archived',
-    },
-  );
-  const toggleShowFilter = async () => {
-    toggleFilterType();
-    searchStore.setFilter(
-      filterType.value === 'archived' ? showOnlyArchived : showOnlyActive,
-    );
-    if (isEditing.value) await stopEditing();
-    setProjectId(undefined);
+  const refreshProjects = async () => {
+    await projectStore.fetchAll(true);
+    await tableRef.value?.fillContainer();
   };
 
-  // on mount, set the filter to show only active projects
-  onMounted(() => searchStore.setFilter(showOnlyActive));
+  const toggleShowFilter = async () => {
+    projectStore.setIsArchived(!isArchived.value);
+    if (isEditing.value) await stopEditing();
+    setProjectId(undefined);
+    await refreshProjects();
+  };
 
-  const FETCHING_METHOD: 'FRONTEND' | 'BACKEND' = import.meta.env
-    .VITE_PROJECT_SEARCH_METHOD;
-
-  watch(
-    () => projectStore.getProjects,
-    (newData) => {
-      searchStore?.setBaseSet(newData.map(toSearchModelConverter) || []);
-      if (newData.length === 0) {
-        searchStore?.applySearch();
-      }
-    },
-  );
-
-  //update paneWidth when the pane is resized
   watch(
     () => props.paneWidth,
-    () => {
-      changeColumns(props.paneWidth);
+    () => changeColumns(props.paneWidth),
+  );
+  watchDebounced(
+    searchInput,
+    async () => {
+      await refreshProjects();
     },
+    { debounce: 300 },
   );
 
-  if (FETCHING_METHOD === 'BACKEND') {
-    const fetchData = async (value: string) => {
-      try {
-        return await projectStore.fetchAll({ search: value });
-      } catch (error) {
-        console.error('Failed to fetch data:', error);
-      }
-    };
+  const handleColumnFilterChange = async (
+    dataIndex: string,
+    values: string[],
+  ) => {
+    switch (dataIndex) {
+      case 'projectName':
+        projectStore.setColumnFilter(
+          'projectName',
+          values[0]?.trim() || undefined,
+        );
+        break;
+      case 'clientName':
+        projectStore.setColumnFilter(
+          'clientName',
+          values[0]?.trim() || undefined,
+        );
+        break;
+      case 'company':
+        projectStore.setColumnFilter(
+          'company',
+          values.length ? values : undefined,
+        );
+        break;
+      case 'businessUnit':
+        projectStore.setColumnFilter(
+          'businessUnit',
+          values.length ? values : undefined,
+        );
+        break;
+      case 'teamName':
+        projectStore.setColumnFilter(
+          'teamName',
+          values.length ? values : undefined,
+        );
+        break;
+    }
+    await refreshProjects();
+  };
 
-    // Debounced version of fetchData
-    const debouncedFetchData = _.debounce(fetchData, 300);
+  const sortAttributeMap: Record<string, ProjectSortCharacteristic> = {
+    clientName: ProjectSortCharacteristic.ClientName,
+    projectName: ProjectSortCharacteristic.ProjectName,
+    company: ProjectSortCharacteristic.Company,
+    businessUnit: ProjectSortCharacteristic.BusinessUnit,
+    teamName: ProjectSortCharacteristic.Team,
+  };
 
-    // Input Listener
-    watch(
-      () => searchStore.getSearchQuery,
-      () => {
-        debouncedFetchData(searchStore.getSearchQuery)?.then((data) => {
-          searchStore?.setBaseSet(data?.map(toSearchModelConverter) ?? []);
-        });
-        searchStore?.setSearchQuery('');
-      },
-    );
-  }
+  const handleSortChange = async (
+    field: string | undefined,
+    order: 'ascend' | 'descend' | undefined,
+  ) => {
+    const attribute = field && order ? sortAttributeMap[field] : undefined;
+    const sortOrder =
+      order === 'ascend'
+        ? SortOrder.Asc
+        : order === 'descend'
+          ? SortOrder.Desc
+          : undefined;
+
+    projectStore.setSort(attribute, sortOrder);
+    await refreshProjects();
+  };
 
   watch(
     () => routerProjectId.value,
@@ -164,8 +213,7 @@
       await fetchProject(routerProjectId.value);
     },
   );
-
-  const handleRowClick = async (project: ProjectModel) => {
+  const handleRowClick = async (project: ProjectSearchModel) => {
     if (isEditing.value) await stopEditing();
     setProjectId(project.id);
   };
@@ -195,13 +243,15 @@
       }
     }
   };
-
   onMounted(async () => {
-    await projectStore.fetchAll();
+    const initialSearch =
+      searchStorage.value.searchQuery || projectStore.getSearchQuery;
+    if (initialSearch) {
+      projectStore.setSearchQuery(initialSearch);
+    }
 
-    searchStore?.setSearchQuery(searchStorage.value.searchQuery);
     await setFilterQuery();
-    console.log(routerProjectSlug.value, routerProjectId.value);
+    await refreshProjects();
 
     if (routerProjectSlug.value) {
       try {
@@ -224,16 +274,13 @@
       await fetchProject(routerProjectId.value);
     }
 
-    searchStore.setBaseSet(
-      projectStore.getProjects.map(toSearchModelConverter) ?? [],
-    );
     changeColumns(props.paneWidth);
   });
-
-  const clearAllFilters = () => {
-    searchStore.reset();
+  const clearAllFilters = async () => {
     searchStorage.value.searchQuery = '';
-    searchStore.applySearch();
+    projectStore.resetFilters();
+    await tableRef.value?.resetAll();
+    await refreshProjects();
   };
 </script>
 
@@ -241,7 +288,7 @@
   <div style="padding: 10px">
     <a-flex vertical gap="middle">
       <span style="display: flex; flex-direction: row">
-        <SearchBar :search-store-symbol="searchStoreSymbol" style="flex: 5" />
+        <SearchBar v-model:value="searchInput" style="flex: 5" />
         <a-tooltip
           placement="left"
           title="Click here to reset all filters"
@@ -268,7 +315,7 @@
             @click="toggleShowFilter"
           >
             <template #icon>
-              <InboxOutlined v-if="filterType === 'active'" />
+              <InboxOutlined v-if="!isArchived" />
               <BulbOutlined v-else />
             </template>
           </a-button>
@@ -276,17 +323,26 @@
       </span>
 
       <SearchableTable
-        :search-store-symbol="searchStoreSymbol"
+        ref="tableRef"
         :pane-height="props.paneHeight"
         :columns="[...columns.filter((item) => !item.hidden)]"
-        :is-loading="isLoading!"
+        :data-source="tableData"
+        :is-loading="isLoading"
+        :is-fetching-more="isFetchingMore"
+        :cursor="getCursor"
+        :load-more="() => projectStore.fetchAll(false)"
         @row-click="handleRowClick"
+        @filter-change="handleColumnFilterChange"
+        @sort-change="handleSortChange"
       />
     </a-flex>
   </div>
 </template>
 
 <script lang="ts">
+  const companyStore = useCompanyStore();
+  const buStore = useBusinessUnitStore();
+  const teamStore = useTeamStore();
   //sets the parameters for every column
   const columns: SearchableColumn[] = reactive([
     {
@@ -298,7 +354,6 @@
       ellipsis: true,
       align: 'center' as const,
       sortMethod: 'string',
-      defaultSortOrder: 'ascend' as const,
       width: NaN,
     },
     {
@@ -310,7 +365,6 @@
       ellipsis: true,
       align: 'center' as const,
       sortMethod: 'string',
-      defaultSortOrder: 'ascend' as const,
       width: NaN,
       hidden: false,
       hasTags: true,
@@ -325,12 +379,15 @@
       title: 'Company',
       dataIndex: 'company',
       key: 'company',
-      searchable: true,
+      paginatedFilter: createPaginatedFilter({
+        fetchPage: (p) => companyStore.fetchPage(p),
+        mapOption: (c) => ({ label: c.companyName, value: c.companyName }),
+        placeholder: 'Select companies',
+      }),
       resizable: true,
       ellipsis: true,
       align: 'center' as const,
       sortMethod: 'string',
-      defaultSortOrder: 'ascend' as const,
       hidden: false,
       width: NaN,
     },
@@ -338,12 +395,18 @@
       title: 'Business Unit',
       dataIndex: 'businessUnit',
       key: 'businessUnit',
-      searchable: true,
+      paginatedFilter: createPaginatedFilter({
+        fetchPage: (p) => buStore.fetchPage(p),
+        mapOption: (bu) => ({
+          label: bu.businessUnitName,
+          value: bu.businessUnitName,
+        }),
+        placeholder: 'Select business units',
+      }),
       resizable: true,
       ellipsis: true,
       align: 'center' as const,
       sortMethod: 'string',
-      defaultSortOrder: 'ascend' as const,
       hidden: false,
       width: NaN,
     },
@@ -351,11 +414,14 @@
       title: 'Team Name',
       dataIndex: 'teamName',
       key: 'teamName',
-      searchable: true,
+      paginatedFilter: createPaginatedFilter({
+        fetchPage: (p) => teamStore.fetchPage(p),
+        mapOption: (t) => ({ label: t.teamName, value: t.teamName }),
+        placeholder: 'Select teams',
+      }),
       ellipsis: true,
       align: 'center' as const,
       sortMethod: 'string',
-      defaultSortOrder: 'ascend' as const,
       hidden: false,
     },
   ]);

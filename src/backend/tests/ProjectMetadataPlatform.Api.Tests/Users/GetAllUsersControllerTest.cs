@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
 using NUnit.Framework;
+using ProjectMetadataPlatform.Api.Common;
 using ProjectMetadataPlatform.Api.Users;
 using ProjectMetadataPlatform.Api.Users.Models;
 using ProjectMetadataPlatform.Application.Interfaces;
@@ -72,12 +73,19 @@ public class GetAllUsersControllerTest
             .Setup(m =>
                 m.Send<
                     GetAllUsersQuery,
-                    (IEnumerable<ApplicationUser>, IEnumerable<AuthorizationConstants.Actions>)
+                    (
+                        IEnumerable<ApplicationUser>,
+                        IEnumerable<AuthorizationConstants.Actions>,
+                        UserCursor?
+                    )
                 >(It.IsAny<GetAllUsersQuery>(), It.IsAny<CancellationToken>())
             )
-            .ReturnsAsync((users, []));
+            .ReturnsAsync((users, [], new UserCursor("Test", "Test2")));
 
-        var result = await _controller.Get();
+        var result = await _controller.Get(
+            limit: 200,
+            cursor: CursorConverter.Encode(new UserCursor("Cursor", "Cursor2"))
+        );
 
         var okResult = result.Result as OkObjectResult;
         Assert.That(okResult, Is.Not.Null);
@@ -124,6 +132,10 @@ public class GetAllUsersControllerTest
                 response.Resources.ElementAt(1).PmpUser!.TeamSupport,
                 Is.EqualTo(new List<string> { })
             );
+            Assert.That(
+                response.Cursor,
+                Is.EqualTo(CursorConverter.Encode(new UserCursor("Test", "Test2")))
+            );
         });
     }
 
@@ -134,10 +146,14 @@ public class GetAllUsersControllerTest
             .Setup(m =>
                 m.Send<
                     GetAllUsersQuery,
-                    (IEnumerable<ApplicationUser>, IEnumerable<AuthorizationConstants.Actions>)
+                    (
+                        IEnumerable<ApplicationUser>,
+                        IEnumerable<AuthorizationConstants.Actions>,
+                        UserCursor?
+                    )
                 >(It.IsAny<GetAllUsersQuery>(), It.IsAny<CancellationToken>())
             )
-            .ReturnsAsync((new List<ApplicationUser>(), []));
+            .ReturnsAsync(([], [], null));
 
         var result = await _controller.Get();
 
@@ -155,7 +171,11 @@ public class GetAllUsersControllerTest
             .Setup(m =>
                 m.Send<
                     GetAllUsersQuery,
-                    (IEnumerable<ApplicationUser>, IEnumerable<AuthorizationConstants.Actions>)
+                    (
+                        IEnumerable<ApplicationUser>,
+                        IEnumerable<AuthorizationConstants.Actions>,
+                        UserCursor?
+                    )
                 >(It.IsAny<GetAllUsersQuery>(), It.IsAny<CancellationToken>())
             )
             .ThrowsAsync(new InvalidOperationException("Test exception"));

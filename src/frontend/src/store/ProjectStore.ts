@@ -6,12 +6,28 @@ import type {
   UpdateProjectModel,
 } from '@/models/Project';
 
-import { ProjectsApi } from '@/api/generated';
+import {
+  ProjectSortCharacteristic,
+  ProjectsApi,
+  type ProjectsGetRequest,
+  SortOrder,
+} from '@/api/generated';
 import { type PiniaStore, useStore } from 'pinia-generic';
 import { type ApiStore, useApiStore } from './ApiStore';
 import { piniaInstance } from './piniaInstance';
 import type { Pinia } from 'pinia';
 import type { ResourceActions } from '@/models/utils';
+
+let searchViewRefreshTimer: ReturnType<typeof setTimeout> | null = null;
+const SEARCH_VIEW_REFRESH_DELAY_MS = 5250;
+
+export type ProjectColumnFilters = {
+  projectName?: string;
+  clientName?: string;
+  company?: string[];
+  businessUnit?: string[];
+  teamName?: string[];
+};
 
 type StoreState = {
   projects: ProjectModel[];
@@ -22,6 +38,14 @@ type StoreState = {
   isLoadingProject: boolean;
   addedSuccessfully: boolean;
   updatedSuccessfully: boolean;
+  cursor: string | null;
+  isFetchingMore: boolean;
+  limit: number | undefined;
+  searchQuery: string;
+  isArchived: boolean;
+  columnFilters: ProjectColumnFilters;
+  sortAttribute: ProjectSortCharacteristic | undefined;
+  sortOrder: SortOrder | undefined;
 };
 
 type StoreGetters = {
@@ -35,19 +59,26 @@ type StoreGetters = {
   getIsLoadingProject: () => boolean;
   getAddedSuccessfully: () => boolean;
   getUpdatedSuccessfully: () => boolean;
+  getCursor: () => string | null;
+  getIsFetchingMore: () => boolean;
+  getSearchQuery: () => string;
+  getIsArchived: () => boolean;
+  getColumnFilters: () => ProjectColumnFilters;
+  getSortAttribute: () => ProjectSortCharacteristic | undefined;
+  getSortOrder: () => SortOrder | undefined;
 };
 
 type StoreActions = {
   refreshAuth: () => void;
-  fetchAll: (options?: {
-    setCache?: boolean;
-    search?: string;
-  }) => Promise<ProjectModel[]>;
+  fetchAll: (reset?: boolean) => Promise<ProjectModel[]>;
+  fetchPage: (params?: ProjectsGetRequest) => Promise<ProjectListModel>;
   fetch: (id: ProjectModel['id']) => Promise<DetailedProjectModel | null>;
   fetchBySlug: (
     slug: ProjectModel['slug'],
   ) => Promise<DetailedProjectModel | null>;
-  create: (project: CreateProjectModel) => Promise<void>;
+  create: (
+    project: CreateProjectModel,
+  ) => Promise<ProjectModel['id'] | undefined>;
   update: (
     id: ProjectModel['id'],
     project: UpdateProjectModel,
@@ -69,12 +100,23 @@ type StoreActions = {
   >;
   setProjects: (projects: ProjectModel[]) => void;
   setProject: (project: DetailedProjectModel | null) => void;
+  setCursor: (cursor: string | null) => void;
+  setFetchingMore: (status: boolean) => void;
+  setSearchQuery: (query: string) => void;
+  setIsArchived: (isArchived: boolean) => void;
+  setColumnFilter: <K extends keyof ProjectColumnFilters>(
+    key: K,
+    value: ProjectColumnFilters[K],
+  ) => void;
+  setSort: (attribute?: ProjectSortCharacteristic, order?: SortOrder) => void;
+  resetFilters: () => void;
   setLoadingAdd: (status: boolean) => void;
   setLoadingUpdate: (status: boolean) => void;
   setLoadingProjects: (status: boolean) => void;
   setLoadingProject: (status: boolean) => void;
   setAddedSuccessfully: (status: boolean) => void;
   setUpdatedSuccessfully: (status: boolean) => void;
+  scheduleSearchViewRefresh: (delayMs?: number) => void;
 };
 
 type Store = PiniaStore<'project', StoreState, StoreGetters, StoreActions>;
@@ -92,6 +134,14 @@ export const useProjectStore = (pinia: Pinia = piniaInstance): Store => {
         isLoadingProject: false,
         addedSuccessfully: false,
         updatedSuccessfully: false,
+        cursor: null,
+        isFetchingMore: false,
+        limit: Number(import.meta.env.VITE_TABLE_PAGINATION_LIMIT) || undefined,
+        searchQuery: '',
+        isArchived: false,
+        columnFilters: {},
+        sortAttribute: undefined,
+        sortOrder: undefined,
       },
       getters: {
         getProjects(): ProjectModel[] {
@@ -126,6 +176,27 @@ export const useProjectStore = (pinia: Pinia = piniaInstance): Store => {
         getPermissions(): ResourceActions[] {
           return this.permissions;
         },
+        getCursor(): string | null {
+          return this.cursor;
+        },
+        getIsFetchingMore(): boolean {
+          return this.isFetchingMore;
+        },
+        getSearchQuery(): string {
+          return this.searchQuery;
+        },
+        getIsArchived(): boolean {
+          return this.isArchived;
+        },
+        getColumnFilters(): ProjectColumnFilters {
+          return this.columnFilters;
+        },
+        getSortAttribute(): ProjectSortCharacteristic | undefined {
+          return this.sortAttribute;
+        },
+        getSortOrder(): SortOrder | undefined {
+          return this.sortOrder;
+        },
       },
       actions: {
         refreshAuth(): void {
@@ -137,6 +208,34 @@ export const useProjectStore = (pinia: Pinia = piniaInstance): Store => {
         },
         setProject(project: DetailedProjectModel | null) {
           this.project = project;
+        },
+        setCursor(cursor: string | null) {
+          this.cursor = cursor;
+        },
+        setFetchingMore(status: boolean) {
+          this.isFetchingMore = status;
+        },
+        setSearchQuery(query: string) {
+          this.searchQuery = query;
+        },
+        setIsArchived(isArchived: boolean) {
+          this.isArchived = isArchived;
+        },
+        setColumnFilter(key, value) {
+          this.columnFilters = {
+            ...this.columnFilters,
+            [key]: value,
+          };
+        },
+        setSort(attribute, order) {
+          this.sortAttribute = attribute;
+          this.sortOrder = order;
+        },
+        resetFilters() {
+          this.searchQuery = '';
+          this.columnFilters = {};
+          this.sortAttribute = undefined;
+          this.sortOrder = undefined;
         },
         setLoadingAdd(status: boolean) {
           this.isLoadingAdd = status;
@@ -183,19 +282,62 @@ export const useProjectStore = (pinia: Pinia = piniaInstance): Store => {
           return project;
         },
 
-        async fetchAll({ setCache = true, search } = {}) {
+        async fetchPage(
+          params: ProjectsGetRequest = {},
+        ): Promise<ProjectListModel> {
+          const trimmedSearch = params.search?.trim();
+          return this.callApi('projectsGet', {
+            limit: params.limit ?? this.limit,
+            ...(trimmedSearch ? { search: trimmedSearch } : {}),
+            ...(params.isArchived !== undefined
+              ? { isArchived: params.isArchived }
+              : {}),
+            ...(params.projectName ? { projectName: params.projectName } : {}),
+            ...(params.clientName ? { clientName: params.clientName } : {}),
+            ...(params.company?.length ? { company: params.company } : {}),
+            ...(params.businessUnit?.length
+              ? { businessUnit: params.businessUnit }
+              : {}),
+            ...(params.teamName?.length ? { teamName: params.teamName } : {}),
+            ...(params.isEoC !== undefined ? { isEoC: params.isEoC } : {}),
+            ...(params.ismsLevel ? { ismsLevel: params.ismsLevel } : {}),
+            ...(params.sortAttribute
+              ? { sortAttribute: params.sortAttribute }
+              : {}),
+            ...(params.sortOrder ? { sortOrder: params.sortOrder } : {}),
+            ...(params.cursor ? { cursor: params.cursor } : {}),
+          });
+        },
+
+        async fetchAll(reset = true): Promise<ProjectModel[]> {
           try {
-            this.setLoadingProjects(true);
-            const projects: ProjectListModel =
-              (await this.callApi('projectsGet', { search })) ?? [];
-            if (setCache) {
-              this.setProjects(projects.resources);
-              this.setPermissions(projects.permissions);
+            if (reset) {
+              this.setLoadingProjects(true);
+              this.setCursor(null);
+              this.setProjects([]);
+            } else {
+              this.setFetchingMore(true);
             }
 
-            return projects.resources;
+            const res = await this.fetchPage({
+              search: this.searchQuery,
+              isArchived: this.isArchived,
+              ...this.columnFilters,
+              sortAttribute: this.sortAttribute,
+              sortOrder: this.sortOrder,
+              cursor: reset ? undefined : (this.cursor ?? undefined),
+            });
+
+            const resources = res.resources ?? [];
+            this.setProjects(
+              reset ? resources : [...this.projects, ...resources],
+            );
+            this.setPermissions(res.permissions);
+            this.setCursor(res.cursor ?? null);
+            return this.projects;
           } finally {
             this.setLoadingProjects(false);
+            this.setFetchingMore(false);
           }
         },
 
@@ -231,7 +373,9 @@ export const useProjectStore = (pinia: Pinia = piniaInstance): Store => {
           }
         },
 
-        async create(projectData: CreateProjectModel) {
+        async create(
+          projectData: CreateProjectModel,
+        ): Promise<ProjectModel['id'] | undefined> {
           try {
             this.setLoadingAdd(true);
             this.setAddedSuccessfully(false);
@@ -239,10 +383,12 @@ export const useProjectStore = (pinia: Pinia = piniaInstance): Store => {
               putProjectRequest: projectData,
             });
             if (response) {
-              this.fetchAll();
+              this.scheduleSearchViewRefresh();
               this.setAddedSuccessfully(true);
+              return response.id;
             } else {
               this.setAddedSuccessfully(false);
+              return undefined;
             }
           } finally {
             this.setLoadingAdd(false);
@@ -259,6 +405,7 @@ export const useProjectStore = (pinia: Pinia = piniaInstance): Store => {
             });
             if (response) {
               this.setUpdatedSuccessfully(true);
+              this.scheduleSearchViewRefresh();
               return this.fetch(id);
             } else {
               this.setUpdatedSuccessfully(false);
@@ -280,7 +427,7 @@ export const useProjectStore = (pinia: Pinia = piniaInstance): Store => {
             teamId: project.team?.id,
             companyId: project.company.id,
           });
-          await this.fetchAll();
+          this.scheduleSearchViewRefresh();
         },
 
         async unarchive(id: ProjectModel['id']) {
@@ -294,14 +441,25 @@ export const useProjectStore = (pinia: Pinia = piniaInstance): Store => {
             teamId: project.team?.id,
             companyId: project.company.id,
           });
-          await this.fetchAll();
+          this.scheduleSearchViewRefresh();
         },
 
         async delete(id: ProjectModel['id']) {
           await this.callApi('projectsIdDelete', {
             id,
           });
-          await this.fetchAll();
+          this.scheduleSearchViewRefresh();
+        },
+        scheduleSearchViewRefresh(
+          delayMs = SEARCH_VIEW_REFRESH_DELAY_MS,
+        ): void {
+          if (searchViewRefreshTimer) {
+            clearTimeout(searchViewRefreshTimer);
+          }
+          searchViewRefreshTimer = setTimeout(async () => {
+            searchViewRefreshTimer = null;
+            await this.fetchAll(true);
+          }, delayMs);
         },
       },
     },

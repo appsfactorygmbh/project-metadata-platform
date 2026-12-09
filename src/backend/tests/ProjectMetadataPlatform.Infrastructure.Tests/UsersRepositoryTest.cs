@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Identity;
 using Moq;
 using NUnit.Framework;
+using ProjectMetadataPlatform.Application.Users;
 using ProjectMetadataPlatform.Domain.Errors.UserException;
 using ProjectMetadataPlatform.Domain.Users;
 using ProjectMetadataPlatform.Infrastructure.DataAccess;
@@ -42,8 +43,6 @@ public class UsersRepositoryTest : TestsWithDatabase
     public void TearDown()
     {
         using var context = DbContext();
-
-        _ = context.Database.EnsureDeleted();
 
         _context?.Dispose();
     }
@@ -181,7 +180,7 @@ public class UsersRepositoryTest : TestsWithDatabase
     [Test]
     public async Task GetUsersAsync_EmptyResponse_Test()
     {
-        var result = await _repository.GetUsersAsync("");
+        var result = await _repository.GetUsersAsync("", null);
 
         Assert.That(result, Is.Empty);
     }
@@ -204,7 +203,7 @@ public class UsersRepositoryTest : TestsWithDatabase
         _context.Users.AddRange(usersResponseContent);
         _ = await _context.SaveChangesAsync();
 
-        var result = (await _repository.GetUsersAsync("")).ToList();
+        var result = (await _repository.GetUsersAsync("", null)).ToList();
 
         Assert.Multiple(() =>
         {
@@ -215,7 +214,7 @@ public class UsersRepositoryTest : TestsWithDatabase
     }
 
     [Test]
-    public async Task GetUsersAsyncEmployeeNumberFilter_Test()
+    public async Task GetUsersAsyncEmployeeNumberEqFilter_Test()
     {
         var usersResponseContent = new List<ApplicationUser>
         {
@@ -240,7 +239,7 @@ public class UsersRepositoryTest : TestsWithDatabase
         _context.Users.AddRange(usersResponseContent);
         _ = await _context.SaveChangesAsync();
 
-        var result = (await _repository.GetUsersAsync("externalId eq \"Id\"")).ToList();
+        var result = (await _repository.GetUsersAsync("externalId eq \"Id\"", null)).ToList();
 
         Assert.Multiple(() =>
         {
@@ -251,7 +250,7 @@ public class UsersRepositoryTest : TestsWithDatabase
     }
 
     [Test]
-    public async Task GetUsersAsyncEmailFilter_Test()
+    public async Task GetUsersAsyncEmailEqFilter_Test()
     {
         var usersResponseContent = new List<ApplicationUser>
         {
@@ -276,13 +275,126 @@ public class UsersRepositoryTest : TestsWithDatabase
         _context.Users.AddRange(usersResponseContent);
         _ = await _context.SaveChangesAsync();
 
-        var result = (await _repository.GetUsersAsync("userName eq \"Hanz\"")).ToList();
+        var result = (await _repository.GetUsersAsync("userName eq \"Hanz\"", null)).ToList();
 
         Assert.Multiple(() =>
         {
             Assert.That(result, Has.Count.EqualTo(1));
             Assert.That(result[0].Id, Is.EqualTo("2"));
             Assert.That(result[0].Email, Is.EqualTo("Hanz"));
+        });
+    }
+
+    [Test]
+    public async Task GetUsersAsyncEmployeeNumberCoFilter_Test()
+    {
+        var usersResponseContent = new List<ApplicationUser>
+        {
+            new()
+            {
+                EmployeeId = "Id",
+                Id = "1",
+                Email = "Hinz",
+                IsActive = true,
+                IsScimProvisioned = false,
+            },
+            new()
+            {
+                EmployeeId = "It2",
+                Id = "2",
+                Email = "Hanz",
+                IsActive = true,
+                IsScimProvisioned = false,
+            },
+        };
+
+        _context.Users.AddRange(usersResponseContent);
+        _ = await _context.SaveChangesAsync();
+
+        var result = (await _repository.GetUsersAsync("externalId co \"Id\"", null)).ToList();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Has.Count.EqualTo(1));
+            Assert.That(result[0].Id, Is.EqualTo("1"));
+            Assert.That(result[0].Email, Is.EqualTo("Hinz"));
+        });
+    }
+
+    [Test]
+    public async Task GetUsersAsyncEmailCoFilter_Test()
+    {
+        var usersResponseContent = new List<ApplicationUser>
+        {
+            new()
+            {
+                EmployeeId = "Id",
+                Id = "1",
+                Email = "Hinz",
+                IsActive = true,
+                IsScimProvisioned = false,
+            },
+            new()
+            {
+                EmployeeId = "Id2",
+                Id = "2",
+                Email = "Hanz",
+                IsActive = true,
+                IsScimProvisioned = false,
+            },
+        };
+
+        _context.Users.AddRange(usersResponseContent);
+        _ = await _context.SaveChangesAsync();
+
+        var result = (await _repository.GetUsersAsync("userName co \"anz\"", null)).ToList();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Has.Count.EqualTo(1));
+            Assert.That(result[0].Id, Is.EqualTo("2"));
+            Assert.That(result[0].Email, Is.EqualTo("Hanz"));
+        });
+    }
+
+    [Test]
+    public async Task GetUsersAsync_CursorUserNotReturned_Test()
+    {
+        var usersResponseContent = new List<ApplicationUser>
+        {
+            new()
+            {
+                EmployeeId = "Id",
+                Id = "1",
+                Email = "Hanz",
+                IsActive = true,
+                IsScimProvisioned = false,
+            },
+            new()
+            {
+                EmployeeId = "Id2",
+                Id = "2",
+                Email = "Hinz",
+                IsActive = true,
+                IsScimProvisioned = false,
+            },
+        };
+
+        _context.Users.AddRange(usersResponseContent);
+        _ = await _context.SaveChangesAsync();
+
+        var result = (
+            await _repository.GetUsersAsync(
+                "",
+                new UserCursor(usersResponseContent[0].Email!, usersResponseContent[0].EmployeeId)
+            )
+        ).ToList();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Has.Count.EqualTo(1));
+            Assert.That(result[0].Id, Is.EqualTo("2"));
+            Assert.That(result[0].Email, Is.EqualTo("Hinz"));
         });
     }
 

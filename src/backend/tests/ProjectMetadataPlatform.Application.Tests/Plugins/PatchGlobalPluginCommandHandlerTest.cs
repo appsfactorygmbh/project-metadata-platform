@@ -23,11 +23,13 @@ public class PatchGlobalPluginCommandHandlerTest
     private Mock<ILogRepository> _mockLogRepo;
     private Mock<IUnitOfWork> _mockUnitOfWork;
     private Mock<IAuthorizationService> _authorizationServiceMock;
+    private Mock<IPaginationHelper> _paginationHelperMock;
 
     [SetUp]
     public void Setup()
     {
         _authorizationServiceMock = new Mock<IAuthorizationService>();
+        _paginationHelperMock = new Mock<IPaginationHelper>();
         _mockPluginRepo = new Mock<IPluginRepository>();
         _mockLogRepo = new Mock<ILogRepository>();
         _mockUnitOfWork = new Mock<IUnitOfWork>();
@@ -323,26 +325,6 @@ public class PatchGlobalPluginCommandHandlerTest
 
             Assert.That(capturedLogChanges, Is.Empty);
         });
-    }
-
-    [Test]
-    public async Task PatchGlobalPlugin_NotFound_TestAsync()
-    {
-        // Arrange
-        _ = _mockPluginRepo.Setup(repo => repo.GetPluginByIdAsync(42)).ReturnsAsync((Plugin?)null);
-        _ = _authorizationServiceMock
-            .Setup(a =>
-                a.CheckAccess(
-                    It.IsAny<Plugin>(),
-                    It.IsAny<AuthorizationConstants.Actions>(),
-                    It.IsAny<Dictionary<string, object?>?>()
-                )
-            )
-            .ReturnsAsync(true);
-        // Assert
-        _ = await Assert.ThrowsAsync<PluginNotFoundException>(() =>
-            _handler.Handle(new PatchGlobalPluginCommand(42), It.IsAny<CancellationToken>())
-        );
     }
 
     [Test]

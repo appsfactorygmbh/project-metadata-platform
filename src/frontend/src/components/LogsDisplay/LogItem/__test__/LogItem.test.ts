@@ -10,6 +10,7 @@ describe('LogItem.vue', () => {
       props: {
         logMessage: 'This is a log message',
         timeStamp,
+        minWidth: '100px',
         isLast: false,
       },
     });
@@ -18,16 +19,19 @@ describe('LogItem.vue', () => {
       props: {
         logMessage: 'This is a log message',
         timeStamp,
+        minWidth: '100px',
         isLast: true,
       },
     });
     expect(wrapperIsLast.findAll('.line')).toHaveLength(0);
   });
+
   it('renders the timestamp as local string', () => {
     const wrapper = mount(LogItem, {
       props: {
         logMessage: 'Timestamp test message',
         timeStamp,
+        minWidth: '100px',
         isLast: false,
       },
     });
@@ -40,6 +44,7 @@ describe('LogItem.vue', () => {
       props: {
         logMessage: 'Circle test message with line',
         timeStamp,
+        minWidth: '100px',
         isLast: false,
       },
     });
@@ -48,6 +53,7 @@ describe('LogItem.vue', () => {
       props: {
         logMessage: 'Circle test message without line',
         timeStamp,
+        minWidth: '100px',
         isLast: true,
       },
     });

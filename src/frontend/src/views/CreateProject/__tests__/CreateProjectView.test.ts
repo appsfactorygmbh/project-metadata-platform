@@ -1,4 +1,9 @@
-import { flushPromises, mount, VueWrapper } from '@vue/test-utils';
+import {
+  enableAutoUnmount,
+  flushPromises,
+  mount,
+  VueWrapper,
+} from '@vue/test-utils';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import CreateProjectView from '../CreateProjectView.vue';
 import { projectRoutingSymbol } from '@/store/injectionSymbols';
@@ -42,17 +47,11 @@ describe('CreateProjectView.vue', () => {
     { id: 103, companyName: 'Mock Company C' },
   ];
 
+  enableAutoUnmount(afterEach);
+
   beforeEach(() => {
     const testingPinia = createTestingPinia({
       stubActions: false,
-      initialState: {
-        team: {
-          teams: mockTeams,
-        },
-        company: {
-          companies: mockCompanies,
-        },
-      },
     });
 
     teamStore = useTeamStore(testingPinia);
@@ -61,19 +60,17 @@ describe('CreateProjectView.vue', () => {
 
     (projectStore as any).permissions = [ResourceActions.Create];
 
-    teamStore.getNameToId = vi.fn(
-      (id: number) => mockTeams.find((t) => t.id === id)?.teamName,
-    );
-    teamStore.getIdToName = vi.fn(
-      (name: string) => mockTeams.find((t) => t.teamName === name)?.id,
-    );
+    vi.spyOn(teamStore, 'fetchPage').mockResolvedValue({
+      resources: mockTeams,
+      cursor: null,
+      permissions: [],
+    } as never);
 
-    companyStore.getNameToId = vi.fn(
-      (id: number) => mockCompanies.find((c) => c.id === id)?.companyName,
-    );
-    companyStore.getIdToName = vi.fn(
-      (name: string) => mockCompanies.find((c) => c.companyName === name)?.id,
-    );
+    vi.spyOn(companyStore, 'fetchPage').mockResolvedValue({
+      resources: mockCompanies,
+      cursor: null,
+      permissions: [],
+    } as never);
 
     setActivePinia(testingPinia);
 
@@ -104,11 +101,9 @@ describe('CreateProjectView.vue', () => {
   it('set team sample data correctly', async () => {
     const button = wrapper.findComponent({ name: 'a-float-button' });
     await button.trigger('click');
-
     await flushPromises();
 
-    // get the modal div (search in document because it is portaled out of the wrapper)
-    let modalContentWrapper = document.body.querySelector('.ant-modal-wrap');
+    const modalContentWrapper = document.body.querySelector('.ant-modal-wrap');
     expect(modalContentWrapper).not.toBeNull();
 
     const teamSelectTrigger = modalContentWrapper!.querySelector(
@@ -116,13 +111,13 @@ describe('CreateProjectView.vue', () => {
     );
     expect(teamSelectTrigger).not.toBeNull();
 
-    const mousedownEvent = new MouseEvent('mousedown', {
-      bubbles: true,
-      cancelable: true,
-      button: 0,
-    });
-
-    (teamSelectTrigger as HTMLElement).dispatchEvent(mousedownEvent);
+    (teamSelectTrigger as HTMLElement).dispatchEvent(
+      new MouseEvent('mousedown', {
+        bubbles: true,
+        cancelable: true,
+        button: 0,
+      }),
+    );
     await flushPromises();
 
     const antSelectDropdown = modalContentWrapper!.querySelector(
@@ -133,34 +128,30 @@ describe('CreateProjectView.vue', () => {
     const options = antSelectDropdown!.querySelectorAll(
       '.ant-select-item-option',
     );
-    expect(options.length).toBe(teamStore.getTeams.length + 1);
+    expect(options.length).toBe(mockTeams.length + 1);
 
-    expect(options[0]!.textContent).toBe('No Team');
-    expect(options[1]!.textContent).toBe('Mock Team A');
-    expect(options[1]!.getAttribute('data-testid')).toBe('team-select-0');
+    expect(options[0]!.textContent).toBe('Mock Team A');
+    expect(options[1]!.textContent).toBe('Mock Team B');
+    expect(options[2]!.textContent).toBe('Mock Team C');
+    expect(options[3]!.textContent).toBe('No Team');
 
-    expect(options[2]!.textContent).toBe('Mock Team B');
-    expect(options[2]!.getAttribute('data-testid')).toBe('team-select-1');
-
-    expect(options[3]!.textContent).toBe('Mock Team C');
-    expect(options[3]!.getAttribute('data-testid')).toBe('team-select-2');
-
-    expect(wrapper.vm.formState.teamId == undefined);
-
-    (options[1] as HTMLElement).click();
-    expect(wrapper.vm.formState.teamId == 101);
+    expect(wrapper.vm.formState.teamId).toBeUndefined();
 
     (options[0] as HTMLElement).click();
-    expect(wrapper.vm.formState.teamId == undefined);
+    await flushPromises();
+    expect(wrapper.vm.formState.teamId).toBe(101);
+
+    (options[3] as HTMLElement).click();
+    await flushPromises();
+    expect(wrapper.vm.formState.teamId).toBeUndefined();
   });
 
   it('sets company sample data correctly', async () => {
     const button = wrapper.findComponent({ name: 'a-float-button' });
     await button.trigger('click');
-
     await flushPromises();
 
-    let modalContentWrapper = document.body.querySelector('.ant-modal-wrap');
+    const modalContentWrapper = document.body.querySelector('.ant-modal-wrap');
     expect(modalContentWrapper).not.toBeNull();
 
     const companySelectTrigger = modalContentWrapper!.querySelector(
@@ -168,37 +159,33 @@ describe('CreateProjectView.vue', () => {
     );
     expect(companySelectTrigger).not.toBeNull();
 
-    const mousedownEvent = new MouseEvent('mousedown', {
-      bubbles: true,
-      cancelable: true,
-      button: 0,
-    });
-
-    (companySelectTrigger as HTMLElement).dispatchEvent(mousedownEvent);
+    (companySelectTrigger as HTMLElement).dispatchEvent(
+      new MouseEvent('mousedown', {
+        bubbles: true,
+        cancelable: true,
+        button: 0,
+      }),
+    );
     await flushPromises();
 
-    const options = modalContentWrapper!.querySelectorAll(
-      '[data-testid^="company-select-"]',
+    const antSelectDropdown = modalContentWrapper!.querySelector(
+      '.ant-select-dropdown',
     );
+    expect(antSelectDropdown).not.toBeNull();
 
-    expect(options.length).toBe(companyStore.getCompanies.length);
+    const options = antSelectDropdown!.querySelectorAll(
+      '.ant-select-item-option',
+    );
+    expect(options.length).toBe(mockCompanies.length);
 
     expect(options[0]!.textContent).toBe('Mock Company A');
-    expect(options[0]!.getAttribute('data-testid')).toBe('company-select-0');
-
     expect(options[1]!.textContent).toBe('Mock Company B');
-    expect(options[1]!.getAttribute('data-testid')).toBe('company-select-1');
+    expect(options[2]!.textContent).toBe('Mock Company C');
 
-    expect(wrapper.vm.formState.companyId).toBe(0);
+    expect(wrapper.vm.formState.companyId).toBeUndefined();
 
-    const companySelect = wrapper.findComponent(
-      '[data-test="company-id-select"]',
-    ) as VueWrapper<any>;
-
-    companySelect.vm.$emit('update:value', 'Mock Company A');
-
+    (options[0] as HTMLElement).click();
     await flushPromises();
-
     expect(wrapper.vm.formState.companyId).toBe(101);
   });
 

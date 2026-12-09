@@ -29,6 +29,8 @@
   import { CompanyState, SecurityLevel } from '@/api/generated';
   import { ResourceActions } from '@/models/utils';
   import { App } from 'ant-design-vue';
+  import type { CompanyModel } from '@/models/Company';
+  import type { TeamModel } from '@/models/Team';
 
   const { notification } = App.useApp();
   const localLogStore = inject(localLogStoreSymbol);
@@ -39,7 +41,6 @@
   const token = useThemeToken();
 
   const projectEdits = inject('projectEdits') as Ref<UpdateProjectModel | null>;
-  const teamOptions = computed(() => ['No Team', ...teamStore.getTeamNames]);
 
   const editingClass = computed(() => ({
     'editing-mode': isEditing.value,
@@ -87,6 +88,7 @@
         teamNumberInputStatus.value = '';
         PtlInputStatus.value = '';
         clientNameInputStatus.value = '';
+
         companyNameInputStatus.value = '';
         companyStateInputState.value = '';
         ismsLevelInputState.value = '';
@@ -117,6 +119,7 @@
     teamName: ref<string>(''),
     ptl: ref<string>(''),
     clientName: ref<string>(''),
+    companyId: ref<number | undefined>(undefined),
     companyName: ref<DetailedProjectModel['company']['companyName']>(''),
     companyState: ref<DetailedProjectModel['companyState']>('EXTERNAL'),
     ismsLevel: ref<DetailedProjectModel['ismsLevel']>('NORMAL'),
@@ -141,7 +144,8 @@
 
   const clientNameInput = ref(projectData.clientName);
   const teamNameInput = ref(projectData.teamName);
-  const companyNameInput = ref(projectData.companyName);
+  const teamIdInput = ref(projectData.teamId);
+  const companyIdInput = ref(projectData.companyId);
   const companyStateInput = ref(projectData.companyState);
   const ismsLevelInput = ref(projectData.ismsLevel);
   const isEoCInput = ref(projectData.isEoC);
@@ -178,13 +182,16 @@
       requiredValue: true,
     },
     {
-      label: 'Company',
-      name: 'company',
-      value: companyNameInput,
-      status: companyNameInputStatus,
-      options: () => companyStore.getCompanyNames,
-      displayValue: (value) => value,
-      getValue: (value) => value,
+      label: 'ISMS\xa0Level',
+      name: 'ismsLevel',
+      value: ismsLevelInput,
+      status: ismsLevelInputState,
+      options: Object.keys(SecurityLevel) as (keyof typeof SecurityLevel)[],
+      displayValue: (value) =>
+        Object.keys(SecurityLevel).find(
+          (key) => SecurityLevel[key as keyof typeof SecurityLevel] === value,
+        ),
+      getValue: (value) => SecurityLevel[value as keyof typeof SecurityLevel],
       inputType: 'select',
       requiredValue: true,
     },
@@ -202,38 +209,19 @@
       inputType: 'select',
       requiredValue: true,
     },
-    {
-      label: 'ISMS\xa0Level',
-      name: 'ismsLevel',
-      value: ismsLevelInput,
-      status: ismsLevelInputState,
-      options: Object.keys(SecurityLevel) as (keyof typeof SecurityLevel)[],
-      displayValue: (value) =>
-        Object.keys(SecurityLevel).find(
-          (key) => SecurityLevel[key as keyof typeof SecurityLevel] === value,
-        ),
-      getValue: (value) => SecurityLevel[value as keyof typeof SecurityLevel],
-      inputType: 'select',
-      requiredValue: true,
-    },
   ]);
 
   // Function to update the project information
   function updateProjectInformation(): void {
-    const mappedTeamId =
-      teamNameInput.value === 'No Team'
-        ? undefined
-        : teamStore.getIdToName(teamNameInput.value);
-    const mappedCompanyId = companyStore.getIdToName(companyNameInput.value);
     projectEdits.value = {
       ...projectEdits.value,
       projectName: projectNameInput.value,
       clientName: clientNameInput.value,
-      companyId: mappedCompanyId ?? 0,
+      companyId: companyIdInput.value ?? 0,
       companyState: companyStateInput.value,
       ismsLevel: ismsLevelInput.value,
       isEoC: isEoCInput.value,
-      teamId: mappedTeamId,
+      teamId: teamIdInput.value ?? undefined,
       notes: notesInput.value,
       isArchived: projectEdits.value?.isArchived ?? false,
     };
@@ -249,10 +237,12 @@
         : loadedData.team.businessUnit.businessUnitName;
     projectData.teamName.value =
       loadedData.team == undefined ? '' : loadedData.team.teamName;
+    projectData.teamId.value = loadedData.team?.id;
     projectData.ptl.value =
       loadedData.team?.ptl == undefined ? '' : loadedData.team.ptl;
     projectData.projectName.value = loadedData.projectName;
     projectData.clientName.value = loadedData.clientName;
+    projectData.companyId.value = loadedData.company.id;
     projectData.companyName.value = loadedData.company.companyName;
     projectData.companyState.value = loadedData.companyState;
     projectData.ismsLevel.value = loadedData.ismsLevel;
@@ -484,6 +474,47 @@
           />
         </EditableTextField>
 
+        <!-- Company specific input -->
+        <EditableTextField
+          class="infoCard"
+          :class="[editingClass, nonEditingClass]"
+          :value="projectData.companyName.value"
+          :is-loading="isLoading"
+          :label="'Company'"
+          :has-edit-keys="false"
+        >
+          <PaginatedSelect
+            v-model:value="companyIdInput"
+            class="editField"
+            :allow-clear="false"
+            :status="companyNameInputStatus"
+            :placeholder="projectData.companyName.value || 'Select Company'"
+            :fetch-page="companyStore.fetchPage"
+            :map-option="
+              (c: CompanyModel) => ({
+                label: c.companyName,
+                value: c.id,
+              })
+            "
+            :initial-options="
+              companyIdInput !== undefined && projectData.companyName.value
+                ? [
+                    {
+                      label: projectData.companyName.value,
+                      value: companyIdInput,
+                    },
+                  ]
+                : []
+            "
+            @update:value="
+              (newValue) => {
+                companyIdInput = newValue as number | undefined;
+                companyNameInputStatus = companyIdInput ? '' : 'error';
+                updateProjectInformation();
+              }
+            "
+          />
+        </EditableTextField>
         <!-- isEoC specific input -->
 
         <EditableProjectInputSwitch
@@ -519,22 +550,39 @@
           :key="'Team'"
           class="infoCard"
           :class="[editingClass, nonEditingClass]"
-          :value="teamNameInput"
+          :value="projectData.teamName.value"
           :is-loading="isLoading"
           :label="'Team\xa0Select'"
           :has-edit-keys="false"
           :display-value="() => 'Team\xa0Select'"
         >
-          <ProjectInformationSearchSelectField
+          <PaginatedSelect
+            v-model:value="teamIdInput"
             class="editField"
-            :column-name="'TeamName'"
-            :input-value="teamNameInput"
-            :input-status="'error'"
-            :options="teamOptions"
-            :is-editing="isEditing"
-            @updated="
+            :placeholder="projectData.teamName.value || 'Select Team'"
+            :fetch-page="teamStore.fetchPage"
+            :map-option="
+              (t: TeamModel) => ({
+                label: t.teamName,
+                value: t.id,
+              })
+            "
+            :initial-options="
+              teamIdInput !== undefined && projectData.teamName.value
+                ? [
+                    {
+                      label: projectData.teamName.value,
+                      value: teamIdInput,
+                    },
+                  ]
+                : []
+            "
+            :extra-options="[
+              { label: 'No Team', value: null as unknown as number },
+            ]"
+            @update:value="
               (newValue) => {
-                teamNameInput = newValue;
+                teamIdInput = (newValue as number | null) ?? undefined;
                 updateProjectInformation();
               }
             "
@@ -739,6 +787,9 @@
 
   .editField {
     margin: 0 2em 0 1em;
+    flex: 1;
+    min-width: 0;
+    width: calc(100% - 3em);
   }
 
   .editArea {

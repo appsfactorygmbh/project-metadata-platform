@@ -77,6 +77,12 @@ describe('AddBillingForm.vue', () => {
         plugins: [testingPinia],
         stubs: {
           'a-tooltip': { template: '<div><slot /></div>' },
+          PaginatedSelect: {
+            name: 'PaginatedSelect',
+            props: ['value', 'fetchPage', 'mapOption', 'placeholder'],
+            emits: ['update:value'],
+            template: '<div />',
+          },
         },
       },
     });
@@ -90,7 +96,8 @@ describe('AddBillingForm.vue', () => {
     expect(formItems.length).toBeGreaterThanOrEqual(8);
 
     const globalBillingStore = useGlobalBillingStore();
-    expect(globalBillingStore.fetchAll).toHaveBeenCalled();
+    const billingSelect = wrapper.findComponent({ name: 'PaginatedSelect' });
+    expect(billingSelect.props('fetchPage')).toBe(globalBillingStore.fetchPage);
   });
 
   it('autofills currency, margin, and timeframe when a template is selected', async () => {
@@ -99,8 +106,8 @@ describe('AddBillingForm.vue', () => {
 
     const globalBillingStore = useGlobalBillingStore();
 
-    const billingSelect = wrapper.findAllComponents({ name: 'ASelect' })[0];
-    await billingSelect.vm.$emit('change', 1);
+    const billingSelect = wrapper.findComponent({ name: 'PaginatedSelect' });
+    await billingSelect.vm.$emit('update:value', 1);
     await flushPromises();
 
     expect(globalBillingStore.fetch).toHaveBeenCalledWith(1);

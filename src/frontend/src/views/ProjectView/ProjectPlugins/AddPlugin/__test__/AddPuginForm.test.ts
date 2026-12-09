@@ -141,8 +141,11 @@ describe('AddPluginForm.vue', () => {
   });
 
   it('choose plugin automatically', async () => {
-    vi.spyOn(globalPluginStore, 'fetchAll').mockResolvedValue(undefined);
-    globalPluginStore.setGlobalPlugins(plugin);
+    vi.spyOn(globalPluginStore, 'fetchPage').mockResolvedValue({
+      resources: plugin,
+      cursor: null,
+      permissions: [],
+    });
     wrapper = mount(AddPluginForm, {
       props: {
         formStore,

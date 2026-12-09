@@ -72,7 +72,7 @@ describe('GlobalBillingListView.vue', () => {
     const icon = wrapper.findComponent(PlusOutlined);
     expect(icon.exists()).toBe(true);
 
-    expect(wrapper.text()).toContain('Create GlobalBilling');
+    expect(wrapper.text()).toContain('Create Billing');
 
     expect(wrapper.text()).toContain('GlobalBilling1');
     expect(wrapper.text()).toContain('GlobalBilling2');

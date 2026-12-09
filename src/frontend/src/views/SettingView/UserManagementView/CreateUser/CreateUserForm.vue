@@ -8,21 +8,23 @@
   import type { CreateUserModel } from '@/models/User';
   import type { UserStore } from '@/store/UserStore.ts';
   import {
-    isUniqueEmail,
     isValidEmail,
     hasEightCharacters,
     hasSpecialCharacter,
     hasDigit,
     hasLowerCaseLetter,
     hasUpperCaseLetter,
-    isUniqueEmployeeNr,
   } from '@/utils/form/userValidation.ts';
   import { useTeamStore } from '@/store/TeamStore.ts';
-  import { storeToRefs } from 'pinia';
   import { useCompanyStore } from '@/store/CompanyStore.ts';
   import { useOfficeLocationStore } from '@/store/OfficeLocationStore.ts';
   import { useBusinessUnitStore } from '@/store/BusinessUnitStore.ts';
   import { useDepartmentStore } from '@/store/DepartmentStore.ts';
+  import type { CompanyModel } from '@/models/Company/CompanyModel.ts';
+  import type { TeamModel } from '@/models/Team/TeamModel.ts';
+  import type { OfficeLocationModel } from '@/models/OfficeLocation/OfficeLocationModel.ts';
+  import type { DepartmentModel } from '@/models/Department/DepartmentModel.ts';
+  import type { BusinessUnitModel } from '@/models/BusinessUnit/BusinessUnitModel.ts';
 
   const { formStore, initialValues, userStore } = defineProps<{
     formStore: FormStore;
@@ -35,11 +37,6 @@
   const buStore = useBusinessUnitStore();
   const companyStore = useCompanyStore();
   const officeLocationStore = useOfficeLocationStore();
-  const { getTeams } = storeToRefs(teamStore);
-  const { getCompanyNames } = storeToRefs(companyStore);
-  const { getBusinessUnitNames } = storeToRefs(buStore);
-  const { getDepartmentNames } = storeToRefs(departmentStore);
-  const { getOfficeLocationNames } = storeToRefs(officeLocationStore);
 
   const onSubmit: FormSubmitType = async (fields) => {
     try {
@@ -113,25 +110,11 @@
         trigger: ['change', 'blur'],
         type: 'string',
       },
-      {
-        required: true,
-        message: 'Please insert an unique email.',
-        validator: isUniqueEmail,
-        trigger: ['change', 'blur'],
-        type: 'email',
-      },
     ],
     employeeNumber: [
       {
         required: true,
         message: 'Employee Number is required.',
-        trigger: ['change', 'blur'],
-        type: 'string',
-      },
-      {
-        required: true,
-        message: 'Please insert an unique employee number.',
-        validator: isUniqueEmployeeNr,
         trigger: ['change', 'blur'],
         type: 'string',
       },
@@ -313,19 +296,17 @@
       :whitespace="false"
       :rules="[{ required: false }]"
     >
-      <a-select
+      <PaginatedSelect
         id="inputCreateUserTeams"
         v-model:value="dynamicValidateForm.teams"
         mode="multiple"
         placeholder="Teams"
         :disabled="dynamicValidateForm.inputsDisabled"
-      >
-        <a-select-option
-          v-for="team in getTeams"
-          :key="team.teamName"
-          :value="team.teamName"
-        ></a-select-option>
-      </a-select>
+        :fetch-page="(p) => teamStore.fetchPage(p)"
+        :map-option="
+          (t: TeamModel) => ({ label: t.teamName, value: t.teamName })
+        "
+      />
     </a-form-item>
 
     <a-form-item
@@ -334,19 +315,17 @@
       :whitespace="false"
       :rules="[{ required: false }]"
     >
-      <a-select
+      <PaginatedSelect
         id="inputCreateUserTeamSupport"
         v-model:value="dynamicValidateForm.teamSupport"
         mode="multiple"
         placeholder="TeamSupport"
         :disabled="dynamicValidateForm.inputsDisabled"
-      >
-        <a-select-option
-          v-for="team in getTeams"
-          :key="team.teamName"
-          :value="team.teamName"
-        ></a-select-option>
-      </a-select>
+        :fetch-page="(p) => teamStore.fetchPage(p)"
+        :map-option="
+          (t: TeamModel) => ({ label: t.teamName, value: t.teamName })
+        "
+      />
     </a-form-item>
     <a-form-item
       has-feedback
@@ -354,20 +333,20 @@
       :whitespace="false"
       :rules="[{ required: false }]"
     >
-      <a-select
+      <PaginatedSelect
         id="inputCreateUserDepartments"
         v-model:value="dynamicValidateForm.departments"
         mode="multiple"
         placeholder="Departments"
-        :not-found-content="null"
         :disabled="dynamicValidateForm.inputsDisabled"
-      >
-        <a-select-option
-          v-for="department in getDepartmentNames"
-          :key="department"
-          :value="department"
-        ></a-select-option>
-      </a-select>
+        :fetch-page="(p) => departmentStore.fetchPage(p)"
+        :map-option="
+          (t: DepartmentModel) => ({
+            label: t.departmentName,
+            value: t.departmentName,
+          })
+        "
+      />
     </a-form-item>
 
     <a-form-item
@@ -377,20 +356,20 @@
       :whitespace="false"
       :rules="[{ required: false }]"
     >
-      <a-select
+      <PaginatedSelect
         id="inputCreateUserBusinessUnits"
         v-model:value="dynamicValidateForm.businessUnits"
         mode="multiple"
         placeholder="Business Units"
-        :not-found-content="null"
         :disabled="dynamicValidateForm.inputsDisabled"
-      >
-        <a-select-option
-          v-for="businessUnit in getBusinessUnitNames"
-          :key="businessUnit"
-          :value="businessUnit"
-        ></a-select-option>
-      </a-select>
+        :fetch-page="(p) => buStore.fetchPage(p)"
+        :map-option="
+          (t: BusinessUnitModel) => ({
+            label: t.businessUnitName,
+            value: t.businessUnitName,
+          })
+        "
+      />
     </a-form-item>
 
     <a-form-item
@@ -400,21 +379,20 @@
       :whitespace="false"
       :rules="[{ required: false }]"
     >
-      <a-select
+      <PaginatedSelect
         id="inputCreateUserCompany"
         v-model:value="dynamicValidateForm.company"
-        show-search
         class="inputField"
         placeholder="Company"
         :disabled="dynamicValidateForm.inputsDisabled"
-      >
-        <a-select-option
-          v-for="company in getCompanyNames"
-          :key="company"
-          :value="company"
-        ></a-select-option>
-        <a-select-option :value="null">{{ 'No Company' }}</a-select-option>
-      </a-select>
+        :fetch-page="(p) => companyStore.fetchPage(p)"
+        :map-option="
+          (c: CompanyModel) => ({ label: c.companyName, value: c.companyName })
+        "
+        :extra-options="[
+          { label: 'No Company', value: null as unknown as string },
+        ]"
+      />
     </a-form-item>
     <a-form-item
       has-feedback
@@ -423,23 +401,23 @@
       :whitespace="false"
       :rules="[{ required: false }]"
     >
-      <a-select
+      <PaginatedSelect
         id="inputCreateUserOfficeLocation"
         v-model:value="dynamicValidateForm.officeLocation"
-        show-search
         class="inputField"
         placeholder="Office Location"
         :disabled="dynamicValidateForm.inputsDisabled"
-      >
-        <a-select-option
-          v-for="officeLocation in getOfficeLocationNames"
-          :key="officeLocation"
-          :value="officeLocation"
-        ></a-select-option>
-        <a-select-option :value="null">{{
-          'No Office Location'
-        }}</a-select-option>
-      </a-select>
+        :fetch-page="(p) => officeLocationStore.fetchPage(p)"
+        :map-option="
+          (c: OfficeLocationModel) => ({
+            label: c.officeLocationName,
+            value: c.officeLocationName,
+          })
+        "
+        :extra-options="[
+          { label: 'No Office Location', value: null as unknown as string },
+        ]"
+      />
     </a-form-item>
   </a-form>
 </template>

@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
 using NUnit.Framework;
+using ProjectMetadataPlatform.Api.Common;
 using ProjectMetadataPlatform.Api.Common.Models;
 using ProjectMetadataPlatform.Api.OfficeLocations;
 using ProjectMetadataPlatform.Api.OfficeLocations.Models;
@@ -36,10 +37,14 @@ public class OfficeLocationsControllerTest
             .Setup(m =>
                 m.Send<
                     GetAllOfficeLocationsQuery,
-                    (IEnumerable<OfficeLocation>, IEnumerable<AuthorizationConstants.Actions>)
+                    (
+                        IEnumerable<OfficeLocation>,
+                        IEnumerable<AuthorizationConstants.Actions>,
+                        OfficeLocationCursor?
+                    )
                 >(It.IsAny<GetAllOfficeLocationsQuery>(), It.IsAny<CancellationToken>())
             )
-            .ReturnsAsync(([], []));
+            .ReturnsAsync(([], [], null));
         var result = await _controller.Get();
         Assert.That(result.Result, Is.InstanceOf<OkObjectResult>());
 
@@ -62,7 +67,11 @@ public class OfficeLocationsControllerTest
             .Setup(m =>
                 m.Send<
                     GetAllOfficeLocationsQuery,
-                    (IEnumerable<OfficeLocation>, IEnumerable<AuthorizationConstants.Actions>)
+                    (
+                        IEnumerable<OfficeLocation>,
+                        IEnumerable<AuthorizationConstants.Actions>,
+                        OfficeLocationCursor?
+                    )
                 >(It.IsAny<GetAllOfficeLocationsQuery>(), It.IsAny<CancellationToken>())
             )
             .ReturnsAsync(
@@ -71,10 +80,15 @@ public class OfficeLocationsControllerTest
                         new OfficeLocation { Id = 1, OfficeLocationName = "OfficeLocation1" },
                         new OfficeLocation { Id = 2, OfficeLocationName = "OfficeLocation2" },
                     ],
-                    []
+                    [],
+                    new OfficeLocationCursor("Test")
                 )
             );
-        var result = await _controller.Get();
+        var result = await _controller.Get(
+            null,
+            10,
+            CursorConverter.Encode(new OfficeLocationCursor("Cursor"))
+        );
         Assert.That(result.Result, Is.InstanceOf<OkObjectResult>());
 
         var okResult = result.Result as OkObjectResult;
@@ -84,6 +98,9 @@ public class OfficeLocationsControllerTest
         var getOfficeLocationsResponseList = (
             okResult.Value as GetListResponse<GetOfficeLocationResponse>
         )!.Resources.ToList();
+        var getOfficeLocationsResponseCursor = (
+            okResult.Value as GetListResponse<GetOfficeLocationResponse>
+        )!.Cursor;
         Assert.That(getOfficeLocationsResponseList, Is.Not.Null);
 
         Assert.That(getOfficeLocationsResponseList, Has.Count.EqualTo(2));
@@ -97,6 +114,10 @@ public class OfficeLocationsControllerTest
             getOfficeLocationsResponseList[1].OfficeLocationName,
             Is.EqualTo("OfficeLocation2")
         );
+        Assert.That(
+            getOfficeLocationsResponseCursor,
+            Is.EqualTo(CursorConverter.Encode(new OfficeLocationCursor("Test")))
+        );
     }
 
     [Test]
@@ -106,7 +127,11 @@ public class OfficeLocationsControllerTest
             .Setup(mediator =>
                 mediator.Send<
                     GetAllOfficeLocationsQuery,
-                    (IEnumerable<OfficeLocation>, IEnumerable<AuthorizationConstants.Actions>)
+                    (
+                        IEnumerable<OfficeLocation>,
+                        IEnumerable<AuthorizationConstants.Actions>,
+                        OfficeLocationCursor?
+                    )
                 >(It.IsAny<GetAllOfficeLocationsQuery>(), It.IsAny<CancellationToken>())
             )
             .ThrowsAsync(new InvalidDataException("An error message"));

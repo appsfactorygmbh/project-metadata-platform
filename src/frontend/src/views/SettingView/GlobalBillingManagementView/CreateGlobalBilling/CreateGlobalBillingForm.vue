@@ -4,7 +4,7 @@
   import { reactive, toRaw } from 'vue';
   import type { RulesObject } from '@/components/Form/types';
   import type { CreateGlobalBillingFormData } from './CreateGlobalBillingFormData.ts';
-  import { CreateIsUniqueGlobalBillingKind } from '@/utils/form/userValidation.ts';
+
   import type { CreateGlobalBillingModel } from '@/models/GlobalBilling/CreateGlobalBillingModel.ts';
   import type { GlobalBillingStore } from '@/store/GlobalBillingStore.ts';
   import { Currencies, TimeFrame } from '@/api/generated/index.ts';
@@ -62,15 +62,7 @@
     reactive<CreateGlobalBillingFormData>(initialValues);
 
   const rulesRef = reactive<RulesObject<CreateGlobalBillingFormData>>({
-    billingKind: [
-      {
-        required: true,
-        message: 'Please insert an unique globalBilling name.',
-        validator: CreateIsUniqueGlobalBillingKind(globalBillingStore),
-        trigger: 'change',
-        type: 'string',
-      },
-    ],
+    billingKind: [],
     inputsDisabled: [
       {
         required: false,

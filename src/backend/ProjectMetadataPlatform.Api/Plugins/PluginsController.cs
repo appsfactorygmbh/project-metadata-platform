@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using ProjectMetadataPlatform.Api.Common;
 using ProjectMetadataPlatform.Api.Common.Models;
 using ProjectMetadataPlatform.Api.Errors;
 using ProjectMetadataPlatform.Api.Plugins.Models;
@@ -109,6 +110,10 @@ public class PluginsController : ControllerBase
     /// <summary>
     /// Gets all global plugins.
     /// </summary>
+    /// <param name="name">Optional Name filter</param>
+    /// <param name="isArchived"> Wether to filter by the plugins archived status. </param>
+    /// <param name="cursor">Optional Cursor for Pagination.</param>
+    /// <param name="limit">Optional Limit for Pagination. </param>
     /// <returns>All global plugins and permissions on the type.</returns>
     /// <response code="200">All global plugins are returned successfully.</response>
     /// <response code="500">An internal error occurred.</response>
@@ -117,17 +122,24 @@ public class PluginsController : ControllerBase
         typeof(GetListResponse<GetGlobalPluginResponse>),
         StatusCodes.Status200OK
     )]
-    public async Task<ActionResult<GetListResponse<GetGlobalPluginResponse>>> GetGlobal()
+    public async Task<ActionResult<GetListResponse<GetGlobalPluginResponse>>> GetGlobal(
+        [FromQuery] string? name = null,
+        [FromQuery] bool? isArchived = null,
+        [FromQuery] int? limit = null,
+        [FromQuery] string? cursor = null
+    )
     {
-        var query = new GetGlobalPluginsQuery();
-        var (plugins, globalPermissions) = await _mediator.Send<
+        var cursorPosition = CursorConverter.Decode<PluginCursor>(cursor);
+        var query = new GetGlobalPluginsQuery(name, isArchived, cursorPosition, limit);
+        var (plugins, globalPermissions, nextCursor) = await _mediator.Send<
             GetGlobalPluginsQuery,
             (
                 IEnumerable<(
                     Plugin plugin,
                     IEnumerable<AuthorizationConstants.Actions> permissions
                 )>,
-                IEnumerable<AuthorizationConstants.Actions>
+                IEnumerable<AuthorizationConstants.Actions>,
+                PluginCursor?
             )
         >(query);
 
@@ -138,9 +150,40 @@ public class PluginsController : ControllerBase
             item.plugin.BaseUrl,
             [.. item.permissions]
         ));
+        var encodedCursor = CursorConverter.Encode(nextCursor);
         var response = new GetListResponse<GetGlobalPluginResponse>(
             [.. pluginResponse],
-            [.. globalPermissions]
+            [.. globalPermissions],
+            encodedCursor
+        );
+        return Ok(response);
+    }
+
+    /// <summary>
+    /// Gets a Global Plugin by its Id.
+    /// </summary>
+    /// <param name="pluginId">Id of the Plugin.</param>
+    /// <returns>The specified Plugin with its permissions</returns>
+    /// <response code="200">The Plugin was returned successfully.</response>
+    /// <response code="404">No Plugin with the requested id was found.</response>
+    [HttpGet("{pluginId:int}")]
+    [ProducesResponseType(typeof(GetGlobalPluginResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<GetGlobalPluginResponse>> Get(int pluginId)
+    {
+        var query = new GetGlobalPluginQuery(pluginId);
+
+        (var plugin, var permissions) = await _mediator.Send<
+            GetGlobalPluginQuery,
+            (Plugin, IEnumerable<AuthorizationConstants.Actions>)
+        >(query);
+
+        var response = new GetGlobalPluginResponse(
+            plugin.PluginName,
+            plugin.Id,
+            plugin.IsArchived,
+            plugin.BaseUrl,
+            [.. permissions]
         );
         return Ok(response);
     }

@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
 using NUnit.Framework;
+using ProjectMetadataPlatform.Api.Common;
 using ProjectMetadataPlatform.Api.Common.Models;
 using ProjectMetadataPlatform.Api.Errors;
 using ProjectMetadataPlatform.Api.Teams;
@@ -252,13 +253,16 @@ public class TeamsControllerTest
             .Setup(m =>
                 m.Send<
                     GetAllTeamsQuery,
-                    (IEnumerable<Team>, IEnumerable<AuthorizationConstants.Actions>)
+                    (IEnumerable<Team>, IEnumerable<AuthorizationConstants.Actions>, TeamCursor?)
                 >(It.IsAny<GetAllTeamsQuery>(), It.IsAny<CancellationToken>())
             )
-            .ReturnsAsync((teams, []));
+            .ReturnsAsync((teams, [], new TeamCursor("Test")));
 
         // Act
-        var actionResult = await _controller.Get(null, null);
+        var actionResult = await _controller.Get(
+            limit: 200,
+            cursor: CursorConverter.Encode(new TeamCursor("Cursor"))
+        );
 
         // Assert
         Assert.That(actionResult.Result, Is.InstanceOf<OkObjectResult>());
@@ -266,6 +270,7 @@ public class TeamsControllerTest
         Assert.That(okResult, Is.Not.Null);
         Assert.That(okResult.StatusCode, Is.EqualTo(200));
         var response = okResult.Value as GetListResponse<GetTeamResponse>;
+        var getTeamsResponseCursor = (okResult.Value as GetListResponse<GetTeamResponse>)!.Cursor;
         Assert.That(response, Is.Not.Null);
         Assert.That(response.Resources.Count(), Is.EqualTo(teams.Count));
         var firstResponseTeam = response.Resources.First();
@@ -275,6 +280,10 @@ public class TeamsControllerTest
             Assert.That(firstResponseTeam.Id, Is.EqualTo(firstOriginalTeam.Id));
             Assert.That(firstResponseTeam.TeamName, Is.EqualTo(firstOriginalTeam.TeamName));
         });
+        Assert.That(
+            getTeamsResponseCursor,
+            Is.EqualTo(CursorConverter.Encode(new TeamCursor("Test")))
+        );
     }
 
     [Test]
@@ -285,10 +294,10 @@ public class TeamsControllerTest
             .Setup(m =>
                 m.Send<
                     GetAllTeamsQuery,
-                    (IEnumerable<Team>, IEnumerable<AuthorizationConstants.Actions>)
+                    (IEnumerable<Team>, IEnumerable<AuthorizationConstants.Actions>, TeamCursor?)
                 >(It.IsAny<GetAllTeamsQuery>(), It.IsAny<CancellationToken>())
             )
-            .ReturnsAsync((new List<Team>(), []));
+            .ReturnsAsync((new List<Team>(), [], null));
 
         // Act
         var actionResult = await _controller.Get(null, null);
@@ -311,10 +320,10 @@ public class TeamsControllerTest
             .Setup(m =>
                 m.Send<
                     GetAllTeamsQuery,
-                    (IEnumerable<Team>, IEnumerable<AuthorizationConstants.Actions>)
+                    (IEnumerable<Team>, IEnumerable<AuthorizationConstants.Actions>, TeamCursor?)
                 >(It.IsAny<GetAllTeamsQuery>(), It.IsAny<CancellationToken>())
             )
-            .ReturnsAsync((new List<Team>(), []));
+            .ReturnsAsync((new List<Team>(), [], null));
 
         // Act
         _ = await _controller.Get(teamName: teamNameFilter, search: searchQuery);
@@ -324,7 +333,7 @@ public class TeamsControllerTest
             m =>
                 m.Send<
                     GetAllTeamsQuery,
-                    (IEnumerable<Team>, IEnumerable<AuthorizationConstants.Actions>)
+                    (IEnumerable<Team>, IEnumerable<AuthorizationConstants.Actions>, TeamCursor?)
                 >(
                     It.Is<GetAllTeamsQuery>(q =>
                         q.TeamName == teamNameFilter && q.FullTextQuery == searchQuery

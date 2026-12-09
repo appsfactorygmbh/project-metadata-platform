@@ -8,7 +8,6 @@ import {
 } from '@/store/injectionSymbols';
 import { FormItem } from 'ant-design-vue';
 import CreateGlobalBillingView from '../CreateGlobalBillingView.vue';
-import type { GlobalBillingModel } from '@/models/GlobalBilling';
 import { useGlobalBillingStore } from '@/store';
 import { useFormStore } from '@/components/Form';
 import { ResourceActions } from '@/models/utils/ResourceActions.ts';
@@ -50,84 +49,6 @@ describe('CreateGlobalBillingView.vue', () => {
     expect(formItems[2].find('input').attributes('placeholder')).toBe(
       'Target Margin',
     );
-  });
-
-  it('verifies a valid globalBilling kind correctly', async () => {
-    const testData: GlobalBillingModel[] = [
-      {
-        id: 1,
-        billingKind: 'Test Kind',
-      },
-    ];
-
-    wrapper = mount(CreateGlobalBillingView, {
-      plugins: [
-        createTestingPinia({
-          stubActions: false,
-          initialState: {
-            globalBilling: {
-              billingList: testData,
-            },
-          },
-        }),
-      ],
-      global: {
-        provide: {
-          [globalBillingStoreSymbol as symbol]: globalBillingStore,
-          [globalBillingRoutingSymbol as symbol]:
-            mockGlobalBillingRoutingService,
-        },
-      },
-    });
-
-    const emailField = wrapper.findAllComponents(FormItem)[0];
-
-    await emailField.find('.ant-input').setValue('test');
-    await flushPromises();
-
-    expect(
-      emailField.find('.ant-form-item-feedback-icon-success').exists(),
-    ).toBe(true);
-  });
-
-  it('verifies an invalid globalBilling kind correctly', async () => {
-    const testData: GlobalBillingModel[] = [
-      {
-        id: 1,
-        billingKind: 'Test Kind',
-      },
-    ];
-    globalBillingStore.$patch({ billingList: testData });
-    wrapper = mount(CreateGlobalBillingView, {
-      plugins: [
-        createTestingPinia({
-          stubActions: false,
-          initialState: {
-            globalBilling: {
-              billingList: testData,
-            },
-          },
-        }),
-      ],
-      global: {
-        provide: {
-          [globalBillingStoreSymbol as symbol]: globalBillingStore,
-          [globalBillingRoutingSymbol as symbol]:
-            mockGlobalBillingRoutingService,
-        },
-      },
-    });
-
-    const globalBillingKindField = wrapper.findAllComponents(FormItem)[0];
-
-    await globalBillingKindField.find('.ant-input').setValue('Test Kind');
-    await flushPromises();
-
-    expect(
-      globalBillingKindField
-        .find('.ant-form-item-feedback-icon-error')
-        .exists(),
-    ).toBe(true);
   });
 
   it('submits the form correctly', async () => {

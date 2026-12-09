@@ -6,10 +6,6 @@
   import type { CreateApiTokenFormData } from './CreateApiTokenFormData.ts';
   import type { ApiTokenStore } from '@/store/ApiTokenStore.ts';
   import type { CreateApiTokenModel } from '@/models/ApiToken/CreateApiTokenModel.ts';
-  import {
-    CreateisUniqueTokenName,
-    CreateOnlyOneScimToken,
-  } from '@/utils/form/userValidation.ts';
   import { TokenScopes } from '@/api/generated/index.ts';
   const { notification } = App.useApp();
   const { formStore, initialValues, apiTokenStore } = defineProps<{
@@ -55,23 +51,8 @@
         trigger: ['change', 'blur'],
         type: 'string',
       },
-      {
-        required: true,
-        message: 'Please insert an unique token name.',
-        validator: CreateisUniqueTokenName(apiTokenStore),
-        trigger: ['change', 'blur'],
-        type: 'string',
-      },
     ],
-    scopes: [
-      {
-        required: true,
-        message: 'There already exists a Token with the SCIM scope.',
-        validator: CreateOnlyOneScimToken(apiTokenStore),
-        trigger: ['change', 'blur'],
-        type: 'array',
-      },
-    ],
+    scopes: [],
     inputsDisabled: [
       {
         required: false,
@@ -80,17 +61,11 @@
   });
 
   const scopeOptions = computed(() => {
-    const tokens = apiTokenStore.getApiTokens;
-    const scimAlreadyExists = tokens?.some((token) =>
-      token.scopes.includes('SCIM'),
-    );
-
     return Object.values(TokenScopes).map((val) => {
-      const isScim = val === 'SCIM';
       return {
         value: val,
         label: val,
-        disabled: isScim && scimAlreadyExists,
+        disabled: false,
       };
     });
   });

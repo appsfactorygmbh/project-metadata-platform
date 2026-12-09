@@ -19,6 +19,7 @@
   import type { Rule } from 'ant-design-vue/es/form';
   import type { TeamModel } from '@/models/Team';
   import router from '@/router';
+  import type { BusinessUnitModel } from '@/models/BusinessUnit';
 
   const token = useThemeToken();
   const { notification } = App.useApp();
@@ -37,10 +38,6 @@
   const { setTeamId } = inject(teamRoutingSymbol)!;
 
   const emit = defineEmits(['teamDeleted']);
-
-  onMounted(async () => {
-    buStore.fetchAll();
-  });
 
   onBeforeUnmount(() => {
     if (isEditing.value) {
@@ -320,15 +317,26 @@
           :is-loading="isLoading"
           :has-edit-keys="false"
         >
-          <InformationSearchSelectField
+          <InformationPaginatedSelectField
             v-model:value="formData.businessUnitId"
-            :attributeName="'businessUnitId'"
+            attribute-name="businessUnitId"
             :placeholder="team?.businessUnit?.businessUnitName ?? ''"
-            :options="
-              buStore.getBusinessUnits.map((bu) => ({
-                id: bu.id,
-                name: bu.businessUnitName,
-              }))
+            :fetch-page="buStore.fetchPage"
+            :map-option="
+              (bu: BusinessUnitModel) => ({
+                label: bu.businessUnitName,
+                value: bu.id,
+              })
+            "
+            :initial-options="
+              team?.businessUnit
+                ? [
+                    {
+                      label: team.businessUnit.businessUnitName,
+                      value: team.businessUnit.id,
+                    },
+                  ]
+                : []
             "
           />
         </EditableTextField>

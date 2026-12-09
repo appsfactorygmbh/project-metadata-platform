@@ -18,6 +18,10 @@ type StoreState = {
   linkedProjects: string[];
   isLoadingCompany: boolean;
   isLoadingCompanies: boolean;
+  cursor: string | null;
+  isFetchingMore: boolean;
+  limit: number | undefined;
+  searchQuery: string;
 };
 
 type StoreGetters = {
@@ -28,11 +32,22 @@ type StoreGetters = {
   getPermissions: () => ResourceActions[];
   getIsLoadingCompanies: () => boolean;
   getIsLoadingCompany: () => boolean;
+  getCursor: () => string | null;
+  getIsFetchingMore: () => boolean;
+  getSearchQuery: () => string;
 };
 
 type StoreActions = {
   refreshAuth: () => void;
-  fetchAll: () => Promise<void>;
+  setSearchQuery: (query: string) => void;
+  fetchAll: (reset?: boolean) => Promise<void>;
+  fetchPage: (params?: {
+    name?: string;
+    cursor?: string | null;
+    limit?: number;
+  }) => Promise<CompanyListModel>;
+  setCursor: (cursor: string | null) => void;
+  setFetchingMore: (status: boolean) => void;
   fetch: (companyId: number) => Promise<void>;
   fetchLinkedProjects: (companyId: number) => Promise<void>;
   create: (companyCreate: CreateCompanyModel) => Promise<number>;
@@ -62,6 +77,10 @@ export const useCompanyStore = (pinia: Pinia = piniaInstance): Store => {
         linkedProjects: [],
         isLoadingCompanies: false,
         isLoadingCompany: false,
+        searchQuery: '',
+        cursor: null,
+        isFetchingMore: false,
+        limit: Number(import.meta.env.VITE_LIST_PAGINATION_LIMIT) || undefined,
       },
 
       getters: {
@@ -85,6 +104,15 @@ export const useCompanyStore = (pinia: Pinia = piniaInstance): Store => {
         },
         getPermissions(): ResourceActions[] {
           return this.permissions;
+        },
+        getCursor(): string | null {
+          return this.cursor;
+        },
+        getIsFetchingMore(): boolean {
+          return this.isFetchingMore;
+        },
+        getSearchQuery(): string {
+          return this.searchQuery;
         },
       },
 
@@ -112,6 +140,15 @@ export const useCompanyStore = (pinia: Pinia = piniaInstance): Store => {
         setCompany(company: CompanyModel) {
           this.company = company;
         },
+        setCursor(cursor: string | null) {
+          this.cursor = cursor;
+        },
+        setFetchingMore(status: boolean) {
+          this.isFetchingMore = status;
+        },
+        setSearchQuery(query: string) {
+          this.searchQuery = query;
+        },
         async create(companyCreate: CreateCompanyModel): Promise<number> {
           try {
             this.setLoadingCompany(true);
@@ -138,18 +175,59 @@ export const useCompanyStore = (pinia: Pinia = piniaInstance): Store => {
             this.setLoadingCompany(false);
           }
         },
-        async fetchAll(): Promise<void> {
+        async fetchAll(reset = true): Promise<void> {
           try {
-            this.setLoadingCompanies(true);
+            if (reset) {
+              this.setLoadingCompanies(true);
+              this.setCursor(null);
+              this.setCompanies([]);
+            } else {
+              this.setFetchingMore(true);
+            }
+
+            const trimmedName = this.searchQuery.trim();
+            const payload: {
+              limit: number | undefined;
+              cursor?: string;
+              name?: string;
+            } = {
+              limit: this.limit,
+              ...(trimmedName ? { name: trimmedName } : {}),
+            };
+
+            if (!reset && this.cursor) {
+              payload.cursor = this.cursor;
+            }
+
             const companiesGet: CompanyListModel = await this.callApi(
               'companiesGet',
-              undefined,
+              payload,
             );
-            this.setCompanies(companiesGet.resources);
+
+            if (reset) {
+              this.setCompanies(companiesGet.resources);
+            } else {
+              this.setCompanies([...this.companies, ...companiesGet.resources]);
+            }
+
             this.setPermissions(companiesGet.permissions);
+            this.setCursor(companiesGet.cursor ?? null);
           } finally {
             this.setLoadingCompanies(false);
+            this.setFetchingMore(false);
           }
+        },
+        async fetchPage(params?: {
+          name?: string;
+          cursor?: string | null;
+          limit?: number;
+        }): Promise<CompanyListModel> {
+          const trimmedName = params?.name?.trim();
+          return this.callApi('companiesGet', {
+            limit: params?.limit ?? this.limit,
+            ...(trimmedName ? { name: trimmedName } : {}),
+            ...(params?.cursor ? { cursor: params.cursor } : {}),
+          });
         },
         async delete(companyId: number): Promise<void> {
           try {

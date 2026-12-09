@@ -1,6 +1,5 @@
 <script setup lang="ts">
-  import { reactive, ref, type PropType } from 'vue';
-  import { useElementSize } from '@vueuse/core';
+  import { type PropType } from 'vue';
   import { useThemeToken } from '@/utils/hooks';
 
   const token = useThemeToken();
@@ -15,23 +14,20 @@
       type: String,
       required: true,
     },
+    minWidth: {
+      type: String,
+      required: true,
+    },
     isLast: {
       type: Boolean,
       required: true,
     },
   });
-  const timeStampSize = ref(null);
-  const size = reactive(useElementSize(timeStampSize));
-
-  const minWidth = computed(() => {
-    if (size.width < 340) return '90px';
-    else return '162px';
-  });
 </script>
 
 <template>
   <div ref="timeStampSize" class="container">
-    <div class="text timeStamp" :style="{ minWidth }">
+    <div class="text timeStamp" :style="{ minWidth: props.minWidth }">
       {{
         props.timeStamp ? new Date(props.timeStamp).toLocaleString('de-DE') : ''
       }}

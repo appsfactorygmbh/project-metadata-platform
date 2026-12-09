@@ -30,6 +30,12 @@ import {
   UpdateCompanyRequestToJSON,
 } from '../models/index';
 
+export interface CompaniesGetRequest {
+  name?: string;
+  limit?: number;
+  cursor?: string;
+}
+
 export interface CompaniesIdDeleteRequest {
   id: number;
 }
@@ -61,11 +67,15 @@ export interface CompaniesApiInterface {
   /**
    *
    * @summary Returns all Companies
+   * @param {string} [name]
+   * @param {number} [limit]
+   * @param {string} [cursor]
    * @param {*} [options] Override http request option.
    * @throws {RequiredError}
    * @memberof CompaniesApiInterface
    */
   companiesGetRaw(
+    requestParameters: CompaniesGetRequest,
     initOverrides?: RequestInit | runtime.InitOverrideFunction,
   ): Promise<runtime.ApiResponse<GetCompanyResponseGetListResponse>>;
 
@@ -73,6 +83,7 @@ export interface CompaniesApiInterface {
    * Returns all Companies
    */
   companiesGet(
+    requestParameters: CompaniesGetRequest,
     initOverrides?: RequestInit | runtime.InitOverrideFunction,
   ): Promise<GetCompanyResponseGetListResponse>;
 
@@ -194,9 +205,22 @@ export class CompaniesApi
    * Returns all Companies
    */
   async companiesGetRaw(
+    requestParameters: CompaniesGetRequest,
     initOverrides?: RequestInit | runtime.InitOverrideFunction,
   ): Promise<runtime.ApiResponse<GetCompanyResponseGetListResponse>> {
     const queryParameters: any = {};
+
+    if (requestParameters['name'] != null) {
+      queryParameters['name'] = requestParameters['name'];
+    }
+
+    if (requestParameters['limit'] != null) {
+      queryParameters['limit'] = requestParameters['limit'];
+    }
+
+    if (requestParameters['cursor'] != null) {
+      queryParameters['cursor'] = requestParameters['cursor'];
+    }
 
     const headerParameters: runtime.HTTPHeaders = {};
 
@@ -227,9 +251,13 @@ export class CompaniesApi
    * Returns all Companies
    */
   async companiesGet(
+    requestParameters: CompaniesGetRequest = {},
     initOverrides?: RequestInit | runtime.InitOverrideFunction,
   ): Promise<GetCompanyResponseGetListResponse> {
-    const response = await this.companiesGetRaw(initOverrides);
+    const response = await this.companiesGetRaw(
+      requestParameters,
+      initOverrides,
+    );
     return await response.value();
   }
 

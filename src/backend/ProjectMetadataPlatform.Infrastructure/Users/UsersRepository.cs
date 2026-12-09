@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using ProjectMetadataPlatform.Application.Interfaces;
+using ProjectMetadataPlatform.Application.Users;
 using ProjectMetadataPlatform.Domain.Auth;
 using ProjectMetadataPlatform.Domain.Errors.UserException;
 using ProjectMetadataPlatform.Domain.Users;
@@ -38,23 +39,38 @@ public class UsersRepository : RepositoryBase<ApplicationUser>, IUsersRepository
     /// Asynchronously retrieves all projects from the database.
     /// </summary>
     /// <returns>A task representing the asynchronous operation. When this task completes, it returns a collection of projects.</returns>
-    public async Task<IQueryable<ApplicationUser>> GetUsersAsync(string filter)
+    public async Task<IQueryable<ApplicationUser>> GetUsersAsync(string filter, UserCursor? cursor)
     {
-        var filteredQuery = _context.Users.AsQueryable();
-        var filterElements = filter.Split(" ");
-        if (filterElements.Length == 3 && filterElements[1] == "eq")
+        var filteredQuery = GetEverything();
+        if (cursor != null)
         {
-            if (filterElements[0] == "externalId")
+            filteredQuery = filteredQuery.Where(u =>
+                string.Compare(u.Email, cursor.Email) > 0
+                || (u.Email == cursor.Email && string.Compare(u.EmployeeId, cursor.EmployeeId) > 0)
+            );
+        }
+
+        if (!string.IsNullOrWhiteSpace(filter))
+        {
+            var filterElements = filter.Split(' ', 3);
+            if (filterElements.Length == 3)
             {
-                filteredQuery = filteredQuery.Where(user =>
-                    user.EmployeeId == filterElements[2].Replace("\"", "")
-                );
-            }
-            else if (filterElements[0] == "userName")
-            {
-                filteredQuery = filteredQuery.Where(user =>
-                    user.Email == filterElements[2].Replace("\"", "")
-                );
+                var attribute = filterElements[0];
+                var op = filterElements[1].ToLowerInvariant();
+                var value = filterElements[2].Trim('"');
+
+                filteredQuery = (attribute, op) switch
+                {
+                    ("externalId", "eq") => filteredQuery.Where(u => u.EmployeeId == value),
+                    ("externalId", "co") => filteredQuery.Where(u =>
+                        EF.Functions.ILike(u.EmployeeId, $"%{value}%")
+                    ),
+                    ("userName", "eq") => filteredQuery.Where(u => u.Email == value),
+                    ("userName", "co") => filteredQuery.Where(u =>
+                        EF.Functions.ILike(u.Email!, $"%{value}%")
+                    ),
+                    _ => filteredQuery,
+                };
             }
         }
 
@@ -64,7 +80,9 @@ public class UsersRepository : RepositoryBase<ApplicationUser>, IUsersRepository
             .Include(u => u.Company)
             .Include(u => u.BusinessUnits)
             .Include(u => u.Departments)
-            .Include(u => u.OfficeLocation);
+            .Include(u => u.OfficeLocation)
+            .OrderBy(u => u.Email)
+            .ThenBy(u => u.EmployeeId);
     }
 
     /// <summary>

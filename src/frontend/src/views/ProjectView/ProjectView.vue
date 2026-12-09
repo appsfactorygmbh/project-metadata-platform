@@ -124,7 +124,6 @@
         }
       }
       stopEditing();
-      await projectStore.fetchAll();
       await projectStore.fetch(projectID.value);
       await pluginStore.fetchUnarchived(projectID.value);
       await pluginStore.fetch(projectID.value);
@@ -165,7 +164,6 @@
     if (projectID) {
       try {
         await projectStore.archive(projectID);
-        await projectStore.fetchAll();
         notification.success({
           message: 'Success!',
           description: 'Project archived successfully.',

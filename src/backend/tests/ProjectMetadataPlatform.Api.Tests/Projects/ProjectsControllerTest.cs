@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
 using NUnit.Framework;
+using ProjectMetadataPlatform.Api.Common;
 using ProjectMetadataPlatform.Api.Common.Models;
 using ProjectMetadataPlatform.Api.Projects;
 using ProjectMetadataPlatform.Api.Projects.Models;
@@ -40,10 +41,14 @@ public class ProjectsControllerTest
             .Setup(m =>
                 m.Send<
                     GetAllProjectsQuery,
-                    (IEnumerable<Project>, IEnumerable<AuthorizationConstants.Actions>)
+                    (
+                        IEnumerable<Project>,
+                        IEnumerable<AuthorizationConstants.Actions>,
+                        ProjectCursor?
+                    )
                 >(It.IsAny<GetAllProjectsQuery>(), It.IsAny<CancellationToken>())
             )
-            .ReturnsAsync(([], []));
+            .ReturnsAsync(([], [], null));
 
         // act
         var result = await _controller.Get(null, null);
@@ -85,13 +90,21 @@ public class ProjectsControllerTest
             .Setup(m =>
                 m.Send<
                     GetAllProjectsQuery,
-                    (IEnumerable<Project>, IEnumerable<AuthorizationConstants.Actions>)
+                    (
+                        IEnumerable<Project>,
+                        IEnumerable<AuthorizationConstants.Actions>,
+                        ProjectCursor?
+                    )
                 >(It.IsAny<GetAllProjectsQuery>(), It.IsAny<CancellationToken>())
             )
-            .ReturnsAsync((projectsResponseContent, []));
+            .ReturnsAsync((projectsResponseContent, [], new ProjectCursor("Test", "Test2")));
 
         // act
-        var result = await _controller.Get(null, null);
+        var result = await _controller.Get(
+            null,
+            limit: 200,
+            cursor: CursorConverter.Encode(new ProjectCursor("Cursor", "CursorValue"))
+        );
 
         // assert
         Assert.That(result.Result, Is.InstanceOf<OkObjectResult>());
@@ -103,6 +116,9 @@ public class ProjectsControllerTest
         var getProjectsResponseArray = (
             okResult.Value as GetListResponse<GetProjectResponse>
         )?.Resources.ToArray();
+        var getProjectsResponseCursor = (
+            okResult.Value as GetListResponse<GetProjectResponse>
+        )!.Cursor;
         Assert.That(getProjectsResponseArray, Is.Not.Null);
 
         Assert.That(getProjectsResponseArray, Has.Length.EqualTo(1));
@@ -117,6 +133,10 @@ public class ProjectsControllerTest
             Assert.That(project.Company.CompanyName, Is.EqualTo("Geostorm"));
             Assert.That(project.IsmsLevel, Is.EqualTo(SecurityLevel.VERY_HIGH));
         });
+        Assert.That(
+            getProjectsResponseCursor,
+            Is.EqualTo(CursorConverter.Encode(new ProjectCursor("Test", "Test2")))
+        );
     }
 
     [Test]
@@ -141,10 +161,14 @@ public class ProjectsControllerTest
             .Setup(m =>
                 m.Send<
                     GetAllProjectsQuery,
-                    (IEnumerable<Project>, IEnumerable<AuthorizationConstants.Actions>)
+                    (
+                        IEnumerable<Project>,
+                        IEnumerable<AuthorizationConstants.Actions>,
+                        ProjectCursor?
+                    )
                 >(It.Is<GetAllProjectsQuery>(x => x.Search == "R"), It.IsAny<CancellationToken>())
             )
-            .ReturnsAsync((projectsResponseContent, []));
+            .ReturnsAsync((projectsResponseContent, [], null));
 
         // act
         var result = await _controller.Get(null, "R");
@@ -181,7 +205,11 @@ public class ProjectsControllerTest
             .Setup(mediator =>
                 mediator.Send<
                     GetAllProjectsQuery,
-                    (IEnumerable<Project>, IEnumerable<AuthorizationConstants.Actions>)
+                    (
+                        IEnumerable<Project>,
+                        IEnumerable<AuthorizationConstants.Actions>,
+                        ProjectCursor?
+                    )
                 >(It.IsAny<GetAllProjectsQuery>(), It.IsAny<CancellationToken>())
             )
             .ThrowsAsync(new InvalidDataException("An error message"));
@@ -207,7 +235,11 @@ public class ProjectsControllerTest
             .Setup(m =>
                 m.Send<
                     GetAllProjectsQuery,
-                    (IEnumerable<Project>, IEnumerable<AuthorizationConstants.Actions>)
+                    (
+                        IEnumerable<Project>,
+                        IEnumerable<AuthorizationConstants.Actions>,
+                        ProjectCursor?
+                    )
                 >(It.IsAny<GetAllProjectsQuery>(), CancellationToken.None)
             )
             .ReturnsAsync(
@@ -227,7 +259,8 @@ public class ProjectsControllerTest
                             IsmsLevel = SecurityLevel.HIGH,
                         },
                     },
-                    []
+                    [],
+                    null
                 )
             );
 
@@ -276,10 +309,14 @@ public class ProjectsControllerTest
             .Setup(m =>
                 m.Send<
                     GetAllProjectsQuery,
-                    (IEnumerable<Project>, IEnumerable<AuthorizationConstants.Actions>)
+                    (
+                        IEnumerable<Project>,
+                        IEnumerable<AuthorizationConstants.Actions>,
+                        ProjectCursor?
+                    )
                 >(It.IsAny<GetAllProjectsQuery>(), CancellationToken.None)
             )
-            .ReturnsAsync(([], []));
+            .ReturnsAsync(([], [], null));
 
         var result = await _controller.Get(filters, search);
 

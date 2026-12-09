@@ -1,14 +1,10 @@
 <script setup lang="ts">
   import { type FormStore, type FormSubmitType } from '@/components/Form';
   import { App } from 'ant-design-vue';
-  import { onBeforeMount, reactive, ref, toRaw } from 'vue';
-  import type {
-    DatePickerProps,
-    FormInstance,
-    SelectProps,
-  } from 'ant-design-vue';
+  import { reactive, ref, toRaw } from 'vue';
+  import type { DatePickerProps, FormInstance } from 'ant-design-vue';
   import type { CreateBillingModel } from '@/models/Billing';
-  import type { SelectValue } from 'ant-design-vue/lib/select';
+
   import { DatePicker } from 'ant-design-vue';
   import dayjs from 'dayjs';
   import localeData from 'dayjs/plugin/localeData';
@@ -34,21 +30,8 @@
   const globalBillingStore = useGlobalBillingStore();
   const billingStore = useBillingStore();
   const logStore = useLocalLogStore();
-  const options = ref<SelectProps['options']>([]);
   const emit = defineEmits(['addedBilling']);
   const formRef = ref<FormInstance>();
-
-  onBeforeMount(async () => {
-    await globalBillingStore?.fetchAll();
-    options.value = toRaw(globalBillingStore?.getGlobalBillingList).map(
-      (billing: GlobalBillingModel) => {
-        return {
-          value: billing.id,
-          label: billing.billingKind,
-        };
-      },
-    );
-  });
 
   const getCurrencyName = (currencyCode: string) => {
     try {
@@ -89,7 +72,7 @@
       console.error('error while adding a new plugin billing', error);
     }
   };
-  const handleChange = async (value: SelectValue) => {
+  const handleChange = async (value: number | number[] | null | undefined) => {
     if (typeof value !== 'number') {
       dynamicValidateForm.inputsDisabled = true;
       return;
@@ -199,15 +182,19 @@
     layout="vertical"
   >
     <a-form-item name="billingId" class="column">
-      <a-select
+      <PaginatedSelect
         id="inputAddBillingBillingSelect"
         v-model:value="dynamicValidateForm.billingId"
         class="inputField"
-        show-search
-        option-filter-prop="label"
         placeholder="Select a global Billing Template"
-        :options="options"
-        @change="handleChange"
+        :fetch-page="globalBillingStore.fetchPage"
+        :map-option="
+          (billing: GlobalBillingModel) => ({
+            label: billing.billingKind,
+            value: billing.id,
+          })
+        "
+        @update:value="handleChange"
       />
     </a-form-item>
     <a-tooltip title="Press [Enter] to add a contract Id to the list.">

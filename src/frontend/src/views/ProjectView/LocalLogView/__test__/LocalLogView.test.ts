@@ -1,11 +1,11 @@
 import { mount } from '@vue/test-utils';
 import LocalLogView from '../LocalLogView.vue';
-import LogTimeline from '@/components/LogsDisplay/LogTimeline/LogTimeline.vue';
 import { describe, expect, it } from 'vitest';
 import { createTestingPinia } from '@pinia/testing';
 import { useLocalLogStore } from '@/store';
 import { createPinia, setActivePinia } from 'pinia';
 import { localLogStoreSymbol } from '@/store/injectionSymbols';
+import PaginatedLogCard from '@/components/LogsDisplay/LogCard/PaginatedLogCard.vue';
 import router from '@/router';
 setActivePinia(createPinia());
 const logsStore = useLocalLogStore();
@@ -42,23 +42,23 @@ describe('LocalLogView.vue', () => {
     logsStore.setLocalLogs([]);
     logsStore.setIsLoadingLocalLog(false);
     const wrapper = generateWrapper();
-    expect(wrapper.find('.localLog').exists()).toBe(false);
-    expect(wrapper.find('.cardContainer').exists()).toBe(false);
+    expect(wrapper.find('.local-log').exists()).toBe(false);
+    expect(wrapper.findComponent(PaginatedLogCard).exists()).toBe(false);
   });
 
   it('show when there is log data', () => {
     logsStore.setLocalLogs(logsData);
     logsStore.setIsLoadingLocalLog(false);
     const wrapper = generateWrapper();
-    expect(wrapper.find('.localLog').exists()).toBe(true);
-    expect(wrapper.find('.cardContainer').exists()).toBe(true);
+    expect(wrapper.find('.local-log').exists()).toBe(true);
+    expect(wrapper.findComponent(PaginatedLogCard).exists()).toBe(true);
   });
 
   it('load the correct amount of log data', () => {
+    logsStore.setLocalLogs(logsData);
+    logsStore.setIsLoadingLocalLog(false);
     const wrapper = generateWrapper();
-    const logTimelineComponent = wrapper.findComponent(LogTimeline);
-    expect(logTimelineComponent.props('logEntries')).toHaveLength(
-      logsData.length,
-    );
+    const paginatedLogCard = wrapper.findComponent(PaginatedLogCard);
+    expect(paginatedLogCard.props('logEntries')).toHaveLength(logsData.length);
   });
 });

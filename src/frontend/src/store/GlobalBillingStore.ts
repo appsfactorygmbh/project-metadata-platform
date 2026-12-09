@@ -14,9 +14,12 @@ import type { ResourceActions } from '@/models/utils';
 type StoreState = {
   billingList: GlobalBillingModel[];
   billing: GlobalBillingModel | undefined;
-
+  searchQuery: string;
   isLoadingGlobalBillingList: boolean;
   isLoadingGlobalBilling: boolean;
+  cursor: string | null;
+  isFetchingMore: boolean;
+  limit: number | undefined;
 };
 
 type StoreGetters = {
@@ -26,11 +29,22 @@ type StoreGetters = {
   getGlobalBillingKinds: () => string[];
   getIsLoadingGlobalBillingList: () => boolean;
   getIsLoadingGlobalBilling: () => boolean;
+  getCursor: () => string | null;
+  getIsFetchingMore: () => boolean;
+  getSearchQuery: () => string;
 };
 
 type StoreActions = {
   refreshAuth: () => void;
-  fetchAll: () => Promise<void>;
+  setSearchQuery: (query: string) => void;
+  fetchAll: (reset?: boolean) => Promise<void>;
+  fetchPage: (params?: {
+    name?: string;
+    cursor?: string | null;
+    limit?: number;
+  }) => Promise<GlobalBillingListModel>;
+  setCursor: (cursor: string | null) => void;
+  setFetchingMore: (status: boolean) => void;
   fetch: (billingId: number) => Promise<void>;
   create: (billingCreate: CreateGlobalBillingModel) => Promise<number>;
   update: (
@@ -63,6 +77,10 @@ export const useGlobalBillingStore = (pinia: Pinia = piniaInstance): Store => {
         billing: undefined,
         isLoadingGlobalBillingList: false,
         isLoadingGlobalBilling: false,
+        cursor: null,
+        isFetchingMore: false,
+        searchQuery: '',
+        limit: Number(import.meta.env.VITE_LIST_PAGINATION_LIMIT) || undefined,
       },
 
       getters: {
@@ -83,6 +101,15 @@ export const useGlobalBillingStore = (pinia: Pinia = piniaInstance): Store => {
         },
         getPermissions(): ResourceActions[] {
           return this.permissions;
+        },
+        getCursor(): string | null {
+          return this.cursor;
+        },
+        getIsFetchingMore(): boolean {
+          return this.isFetchingMore;
+        },
+        getSearchQuery(): string {
+          return this.searchQuery;
         },
       },
 
@@ -110,6 +137,15 @@ export const useGlobalBillingStore = (pinia: Pinia = piniaInstance): Store => {
         setGlobalBilling(billing: GlobalBillingModel) {
           this.billing = billing;
         },
+        setCursor(cursor: string | null) {
+          this.cursor = cursor;
+        },
+        setFetchingMore(status: boolean) {
+          this.isFetchingMore = status;
+        },
+        setSearchQuery(query: string) {
+          this.searchQuery = query;
+        },
         async create(billingCreate: CreateGlobalBillingModel): Promise<number> {
           try {
             this.setLoadingGlobalBilling(true);
@@ -135,27 +171,61 @@ export const useGlobalBillingStore = (pinia: Pinia = piniaInstance): Store => {
             this.setLoadingGlobalBilling(false);
           }
         },
-        async fetchAll(): Promise<void> {
+        async fetchAll(kind = undefined, reset = true): Promise<void> {
           try {
-            this.setLoadingGlobalBillingList(true);
-            const billingGet: GlobalBillingListModel = await this.callApi(
+            if (reset) {
+              this.setLoadingGlobalBillingList(true);
+              this.setCursor(null);
+              this.setGlobalBillingList([]);
+            } else {
+              this.setFetchingMore(true);
+            }
+            const trimmedKind = this.searchQuery.trim();
+            const payload: {
+              limit: number | undefined;
+              cursor?: string;
+              kind?: string;
+            } = {
+              limit: this.limit,
+              ...(trimmedKind ? { kind: trimmedKind } : {}),
+            };
+
+            if (!reset && this.cursor) {
+              payload.cursor = this.cursor;
+            }
+
+            const globalBillingGet: GlobalBillingListModel = await this.callApi(
               'billingGet',
-              undefined,
+              payload,
             );
-            this.setGlobalBillingList(billingGet.resources);
-            this.setPermissions(billingGet.permissions);
+
+            if (reset) {
+              this.setGlobalBillingList(globalBillingGet.resources);
+            } else {
+              this.setGlobalBillingList([
+                ...this.billingList,
+                ...globalBillingGet.resources,
+              ]);
+            }
+
+            this.setPermissions(globalBillingGet.permissions);
+            this.setCursor(globalBillingGet.cursor ?? null);
           } finally {
             this.setLoadingGlobalBillingList(false);
+            this.setFetchingMore(false);
           }
         },
-        async delete(billingId: number): Promise<void> {
-          try {
-            this.setLoadingGlobalBilling(true);
-            await this.callApi('billingIdDelete', { id: billingId });
-            await this.fetchAll();
-          } finally {
-            this.setLoadingGlobalBilling(false);
-          }
+        async fetchPage(params?: {
+          name?: string;
+          cursor?: string | null;
+          limit?: number;
+        }): Promise<GlobalBillingListModel> {
+          const trimmedKind = params?.name?.trim();
+          return this.callApi('billingGet', {
+            limit: params?.limit ?? this.limit,
+            ...(trimmedKind ? { kind: trimmedKind } : {}),
+            ...(params?.cursor ? { cursor: params.cursor } : {}),
+          });
         },
         async update(
           billingId: GlobalBillingModel['id'],

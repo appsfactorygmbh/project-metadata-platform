@@ -1,13 +1,12 @@
-import { VueWrapper, flushPromises, mount } from '@vue/test-utils';
+import {
+  VueWrapper,
+  enableAutoUnmount,
+  flushPromises,
+  mount,
+} from '@vue/test-utils';
 import ProjectSearchView from '../ProjectSearchView.vue';
 import { describe, expect, it } from 'vitest';
-import { createTestingPinia } from '@pinia/testing';
-import {
-  useLocalLogStore,
-  usePluginStore,
-  useProjectStore,
-  useSearchStore,
-} from '@/store';
+import { useLocalLogStore, usePluginStore, useProjectStore } from '@/store';
 import { setActivePinia } from 'pinia';
 import {
   localLogStoreSymbol,
@@ -17,6 +16,7 @@ import type { ComponentPublicInstance } from 'vue';
 import router from '@/router';
 import type { ProjectModel } from '@/models/Project';
 import { useProjectRouting } from '@/utils/hooks';
+import { piniaInstance } from '@/store/piniaInstance.ts';
 
 interface ProjectSearchViewInstance {
   paneWidth: number;
@@ -32,31 +32,41 @@ vi.mock('vue-auth3', () => ({
 }));
 
 describe('ProjectSearchView.vue', () => {
-  const pinia = createTestingPinia({ stubActions: false });
-  setActivePinia(pinia);
+  setActivePinia(piniaInstance);
+  const projectStore = useProjectStore();
 
-  const projectStore = useProjectStore(pinia);
-  projectStore.fetchAll = vi.fn();
+  enableAutoUnmount(afterEach);
 
   const generateWrapper = (pWidth: number) => {
     return mount(ProjectSearchView, {
-      plugins: [pinia],
       global: {
         provide: {
           [projectRoutingSymbol as symbol]: useProjectRouting(router),
           [localLogStoreSymbol as symbol]: useLocalLogStore(),
         },
-        plugins: [router],
+        plugins: [piniaInstance, router],
       },
-      propsData: {
+      props: {
         paneWidth: pWidth,
         paneHeight: 800,
       },
     });
   };
 
-  beforeEach(() => {
+  beforeEach(async () => {
     sessionStorage.clear();
+    projectStore.resetFilters();
+    vi.clearAllMocks();
+    vi.spyOn(projectStore, 'fetchAll').mockResolvedValue([]);
+    vi.spyOn(projectStore, 'fetch').mockResolvedValue(null);
+    vi.spyOn(projectStore, 'setSearchQuery');
+    const pluginStore = usePluginStore();
+    vi.spyOn(pluginStore, 'fetch').mockResolvedValue(undefined);
+    vi.spyOn(pluginStore, 'fetchUnarchived').mockResolvedValue(undefined);
+    const localLogStore = useLocalLogStore();
+    vi.spyOn(localLogStore, 'fetch').mockResolvedValue(undefined);
+    await router.push({ path: '/', query: {} });
+    await router.isReady();
   });
 
   it('renders correctly with 4 columns', () => {
@@ -160,7 +170,7 @@ describe('ProjectSearchView.vue', () => {
     expect(button.style.borderColor).toBe('rgb(62, 142, 226)');
   });
 
-  it('sets the router query with the search query in the storage', async () => {
+  it('sets the search query in projectStore from storage', async () => {
     await router.isReady();
 
     sessionStorage.setItem(
@@ -171,9 +181,7 @@ describe('ProjectSearchView.vue', () => {
     generateWrapper(800);
     await flushPromises();
 
-    expect(useSearchStore('projects').setSearchQuery).toHaveBeenCalledWith(
-      'test',
-    );
+    expect(projectStore.setSearchQuery).toHaveBeenCalledWith('test');
   });
 
   it('sets the router query with the filters in the storage', async () => {

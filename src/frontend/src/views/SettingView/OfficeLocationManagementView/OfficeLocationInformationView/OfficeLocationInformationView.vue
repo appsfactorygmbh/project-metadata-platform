@@ -20,8 +20,6 @@
 
   import { ResourceActions } from '@/models/utils';
   import { App } from 'ant-design-vue';
-  import type { Rule } from 'ant-design-vue/es/form';
-  import type { OfficeLocationModel } from '@/models/OfficeLocation';
   import router from '@/router';
 
   const token = useThemeToken();
@@ -224,38 +222,6 @@
   const openCancelModal = () => {
     isCancelModalOpen.value = true;
   };
-
-  const isUniqueOfficeLocationName = (_rule: Rule, name: string) => {
-    const officeLocations: OfficeLocationModel[] =
-      officeLocationStore.getOfficeLocations;
-    const currentOfficeLocation: OfficeLocationModel | undefined =
-      officeLocationStore.getOfficeLocation;
-    if (!currentOfficeLocation) {
-      return Promise.reject(new Error('Current officeLocation undefined'));
-    }
-    if (
-      officeLocations?.every(
-        (officeLocation) =>
-          officeLocation.officeLocationName !== name ||
-          name === currentOfficeLocation.officeLocationName,
-      )
-    ) {
-      return Promise.resolve();
-    }
-    return Promise.reject(
-      new Error('This officeLocation name is already in use.'),
-    );
-  };
-
-  const locationNameRules: Rule[] = [
-    {
-      required: true,
-      message: 'Please insert an unique officeLocation name.',
-      validator: isUniqueOfficeLocationName,
-      trigger: 'change',
-      type: 'string',
-    },
-  ];
 </script>
 <template>
   <ConfirmationDialog
@@ -294,7 +260,6 @@
             v-model:value="formData.officeLocationName"
             :placeholder="officeLocation?.officeLocationName ?? ''"
             attribute-name="officeLocationName"
-            :rules="locationNameRules"
           />
         </EditableTextField>
       </a-flex>

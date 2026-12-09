@@ -1,7 +1,7 @@
 import { type PluginStore, usePluginStore } from './PluginStore';
 
 import { type ProjectStore, useProjectStore } from './ProjectStore.ts';
-import { type SearchStore, useSearchStore } from './SearchStore';
+
 import {
   type GlobalPluginStore,
   useGlobalPluginStore,
@@ -36,7 +36,6 @@ export {
   useAuthorizationStore,
   useProjectStore,
   usePluginStore,
-  useSearchStore,
   useGlobalPluginStore,
   useGlobalBillingStore,
   useUserStore,
@@ -53,7 +52,6 @@ export {
 export type {
   PluginStore,
   ProjectStore,
-  SearchStore,
   GlobalPluginStore,
   UserStore,
   AuthStore,

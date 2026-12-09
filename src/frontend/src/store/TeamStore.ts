@@ -15,6 +15,10 @@ type StoreState = {
   linkedProjects: string[];
   isLoadingTeam: boolean;
   isLoadingTeams: boolean;
+  cursor: string | null;
+  isFetchingMore: boolean;
+  limit: number | undefined;
+  searchQuery: string;
 };
 
 type StoreGetters = {
@@ -25,11 +29,22 @@ type StoreGetters = {
   getPermissions: () => ResourceActions[];
   getIsLoadingTeams: () => boolean;
   getIsLoadingTeam: () => boolean;
+  getCursor: () => string | null;
+  getIsFetchingMore: () => boolean;
+  getSearchQuery: () => string;
 };
 
 type StoreActions = {
   refreshAuth: () => void;
-  fetchAll: () => Promise<void>;
+  setSearchQuery: (query: string) => void;
+  fetchAll: (reset?: boolean) => Promise<void>;
+  fetchPage: (params?: {
+    name?: string;
+    cursor?: string | null;
+    limit?: number;
+  }) => Promise<TeamListModel>;
+  setCursor: (cursor: string | null) => void;
+  setFetchingMore: (status: boolean) => void;
   fetch: (teamId: number) => Promise<void>;
   fetchLinkedProjects: (teamId: number) => Promise<void>;
   create: (teamCreate: CreateTeamModel) => Promise<number>;
@@ -56,6 +71,10 @@ export const useTeamStore = (pinia: Pinia = piniaInstance): Store => {
         linkedProjects: [],
         isLoadingTeams: false,
         isLoadingTeam: false,
+        cursor: null,
+        searchQuery: '',
+        isFetchingMore: false,
+        limit: Number(import.meta.env.VITE_LIST_PAGINATION_LIMIT) || undefined,
       },
 
       getters: {
@@ -79,6 +98,15 @@ export const useTeamStore = (pinia: Pinia = piniaInstance): Store => {
         },
         getPermissions(): ResourceActions[] {
           return this.permissions;
+        },
+        getCursor(): string | null {
+          return this.cursor;
+        },
+        getIsFetchingMore(): boolean {
+          return this.isFetchingMore;
+        },
+        getSearchQuery(): string {
+          return this.searchQuery;
         },
       },
 
@@ -104,6 +132,15 @@ export const useTeamStore = (pinia: Pinia = piniaInstance): Store => {
         setTeam(team: TeamModel) {
           this.team = team;
         },
+        setCursor(cursor: string | null) {
+          this.cursor = cursor;
+        },
+        setFetchingMore(status: boolean) {
+          this.isFetchingMore = status;
+        },
+        setSearchQuery(query: string) {
+          this.searchQuery = query;
+        },
         async create(teamCreate: CreateTeamModel): Promise<number> {
           try {
             this.setLoadingTeam(true);
@@ -127,18 +164,59 @@ export const useTeamStore = (pinia: Pinia = piniaInstance): Store => {
             this.setLoadingTeam(false);
           }
         },
-        async fetchAll(): Promise<void> {
+        async fetchAll(reset = true): Promise<void> {
           try {
-            this.setLoadingTeams(true);
+            if (reset) {
+              this.setLoadingTeams(true);
+              this.setCursor(null);
+              this.setTeams([]);
+            } else {
+              this.setFetchingMore(true);
+            }
+
+            const trimmedSearch = this.searchQuery.trim();
+            const payload: {
+              limit: number | undefined;
+              cursor?: string;
+              name?: string;
+            } = {
+              limit: this.limit,
+              ...(trimmedSearch ? { search: trimmedSearch } : {}),
+            };
+
+            if (!reset && this.cursor) {
+              payload.cursor = this.cursor;
+            }
+
             const teamsGet: TeamListModel = await this.callApi(
               'teamsGet',
-              undefined,
+              payload,
             );
-            this.setTeams(teamsGet.resources);
+
+            if (reset) {
+              this.setTeams(teamsGet.resources);
+            } else {
+              this.setTeams([...this.teams, ...teamsGet.resources]);
+            }
+
             this.setPermissions(teamsGet.permissions);
+            this.setCursor(teamsGet.cursor ?? null);
           } finally {
             this.setLoadingTeams(false);
+            this.setFetchingMore(false);
           }
+        },
+        async fetchPage(params?: {
+          name?: string;
+          cursor?: string | null;
+          limit?: number;
+        }): Promise<TeamListModel> {
+          const trimmedSearch = params?.name?.trim();
+          return this.callApi('teamsGet', {
+            limit: params?.limit ?? this.limit,
+            ...(trimmedSearch ? { search: trimmedSearch } : {}),
+            ...(params?.cursor ? { cursor: params.cursor } : {}),
+          });
         },
         async delete(teamId: number): Promise<void> {
           try {

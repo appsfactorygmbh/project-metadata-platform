@@ -4,7 +4,6 @@
   import { reactive, toRaw } from 'vue';
   import type { RulesObject } from '@/components/Form/types';
   import type { CreateDepartmentFormData } from './CreateDepartmentFormData.ts';
-  import { CreateIsUniqueDepartmentName } from '@/utils/form/userValidation.ts';
   import type { CreateDepartmentModel } from '@/models/Department/CreateDepartmentModel.ts';
   import type { DepartmentStore } from '@/store/DepartmentStore.ts';
 
@@ -47,15 +46,7 @@
   const dynamicValidateForm = reactive<CreateDepartmentFormData>(initialValues);
 
   const rulesRef = reactive<RulesObject<CreateDepartmentFormData>>({
-    departmentName: [
-      {
-        required: true,
-        message: 'Please insert an unique department name.',
-        validator: CreateIsUniqueDepartmentName(departmentStore),
-        trigger: 'change',
-        type: 'string',
-      },
-    ],
+    departmentName: [],
     inputsDisabled: [
       {
         required: false,

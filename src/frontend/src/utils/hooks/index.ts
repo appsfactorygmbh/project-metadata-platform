@@ -10,6 +10,8 @@ import { useBusinessUnitRouting } from './useBusinessUnitRouting ';
 import { useDepartmentRouting } from './useDepartmentRouting';
 import { useOfficeLocationRouting } from './useOfficeLocationRouting';
 import { useGlobalBillingRouting } from './useGlobalBillingRouting';
+import { useCursorPagination } from './usePagination';
+import { usePaginatedSelect } from './usePaginatedSelect';
 
 export {
   useProjectRouting,
@@ -25,4 +27,6 @@ export {
   useDepartmentRouting,
   useOfficeLocationRouting,
   useGlobalBillingRouting,
+  useCursorPagination,
+  usePaginatedSelect,
 };

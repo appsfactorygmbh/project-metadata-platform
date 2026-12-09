@@ -2,6 +2,8 @@
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using NUnit.Framework;
+using ProjectMetadataPlatform.Application.Plugins;
+using ProjectMetadataPlatform.Domain.Companies;
 using ProjectMetadataPlatform.Domain.Errors.PluginExceptions;
 using ProjectMetadataPlatform.Domain.Errors.ProjectExceptions;
 using ProjectMetadataPlatform.Domain.Plugins;
@@ -27,14 +29,13 @@ public class PluginsRepositoryTest : TestsWithDatabase
     [TearDown]
     public void TearDown()
     {
-        // Clean up the database after each test
-        _ = _context.Database.EnsureDeleted();
         _context.Dispose();
     }
 
     [Test]
     public async Task TestPluginRepository()
     {
+        _context.Companies.Add(new Company { Id = 1, CompanyName = "A" });
         var project = new Project
         {
             Id = 1,
@@ -146,6 +147,7 @@ public class PluginsRepositoryTest : TestsWithDatabase
     [Test]
     public async Task CreateProjectPlugins_IdsDifferent_Test()
     {
+        _context.Companies.Add(new Company { Id = 1, CompanyName = "A" });
         _context.Projects.Add(
             new Project
             {
@@ -197,6 +199,7 @@ public class PluginsRepositoryTest : TestsWithDatabase
     [Test]
     public async Task StoreProjectPlugin_NoIdIncrementWhenIdExists_Test()
     {
+        _context.Companies.Add(new Company { Id = 1, CompanyName = "A" });
         _context.Projects.Add(
             new Project
             {
@@ -273,6 +276,7 @@ public class PluginsRepositoryTest : TestsWithDatabase
     [Test]
     public async Task GetProjectPluginById_Test()
     {
+        _context.Companies.Add(new Company { Id = 1, CompanyName = "A" });
         _context.Projects.Add(
             new Project
             {
@@ -330,25 +334,162 @@ public class PluginsRepositoryTest : TestsWithDatabase
             PluginName = "Warp-Drive",
             ProjectPlugins = [],
             Id = 42,
+            IsArchived = true,
         };
-        _ = _context.Add(examplePlugin);
+        var examplePlugin2 = new Plugin
+        {
+            PluginName = "Warp-Drive2",
+            ProjectPlugins = [],
+            Id = 45,
+            IsArchived = false,
+        };
+        _ = _context.AddRangeAsync(examplePlugin, examplePlugin2);
         _ = await _context.SaveChangesAsync();
 
-        var plugin = (await _repository.GetGlobalPluginsAsync()).ToList();
+        var plugins = (await _repository.GetGlobalPluginsAsync(null, null, null)).ToList();
 
-        Assert.That(plugin, Is.Not.Null);
+        Assert.That(plugins, Has.Count.EqualTo(2));
 
         Assert.Multiple(() =>
         {
-            Assert.That(plugin.First().PluginName, Is.EqualTo("Warp-Drive"));
-            Assert.That(plugin.First().Id, Is.EqualTo(42));
+            Assert.That(plugins.First().PluginName, Is.EqualTo("Warp-Drive"));
+            Assert.That(plugins.First().Id, Is.EqualTo(42));
+
+            Assert.That(plugins.Last().PluginName, Is.EqualTo("Warp-Drive2"));
+            Assert.That(plugins.Last().Id, Is.EqualTo(45));
+        });
+    }
+
+    [Test]
+    public async Task GetGlobalPlugins_FltersForArchived_Test()
+    {
+        var examplePlugin = new Plugin
+        {
+            PluginName = "Warp-Drive",
+            ProjectPlugins = [],
+            Id = 42,
+            IsArchived = true,
+        };
+        var examplePlugin2 = new Plugin
+        {
+            PluginName = "Warp-Drive2",
+            ProjectPlugins = [],
+            Id = 45,
+            IsArchived = false,
+        };
+        _ = _context.AddRangeAsync(examplePlugin, examplePlugin2);
+        _ = await _context.SaveChangesAsync();
+
+        var plugins = (await _repository.GetGlobalPluginsAsync(null, true, null)).ToList();
+
+        Assert.That(plugins, Has.Count.EqualTo(1));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(plugins.First().PluginName, Is.EqualTo("Warp-Drive"));
+            Assert.That(plugins.First().Id, Is.EqualTo(42));
+        });
+    }
+
+    [Test]
+    public async Task GetGlobalPlugins_FltersForUnarchived_Test()
+    {
+        var examplePlugin = new Plugin
+        {
+            PluginName = "Warp-Drive",
+            ProjectPlugins = [],
+            Id = 42,
+            IsArchived = true,
+        };
+        var examplePlugin2 = new Plugin
+        {
+            PluginName = "Warp-Drive2",
+            ProjectPlugins = [],
+            Id = 45,
+            IsArchived = false,
+        };
+        _ = _context.AddRangeAsync(examplePlugin, examplePlugin2);
+        _ = await _context.SaveChangesAsync();
+
+        var plugins = (await _repository.GetGlobalPluginsAsync(null, false, null)).ToList();
+
+        Assert.That(plugins, Has.Count.EqualTo(1));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(plugins.First().PluginName, Is.EqualTo("Warp-Drive2"));
+            Assert.That(plugins.First().Id, Is.EqualTo(45));
+        });
+    }
+
+    [Test]
+    public async Task GetGlobalPlugins_DoesNotReturnCursorPlugin_Test()
+    {
+        var examplePlugin = new Plugin
+        {
+            PluginName = "Warp-Drive",
+            ProjectPlugins = [],
+            Id = 42,
+        };
+        var examplePlugin2 = new Plugin
+        {
+            PluginName = "Warp-Drive2",
+            ProjectPlugins = [],
+            Id = 45,
+        };
+        _ = _context.AddRangeAsync(examplePlugin, examplePlugin2);
+        _ = await _context.SaveChangesAsync();
+
+        var plugins = (
+            await _repository.GetGlobalPluginsAsync(
+                null,
+                null,
+                new PluginCursor(examplePlugin.PluginName)
+            )
+        ).ToList();
+
+        Assert.That(plugins, Has.Count.EqualTo(1));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(plugins.First().PluginName, Is.EqualTo("Warp-Drive2"));
+            Assert.That(plugins.First().Id, Is.EqualTo(45));
+        });
+    }
+
+    [Test]
+    public async Task GetGlobalPlugins_WithFilter_Test()
+    {
+        var examplePlugin = new Plugin
+        {
+            PluginName = "Warp-Drive",
+            ProjectPlugins = [],
+            Id = 42,
+        };
+        var examplePlugin2 = new Plugin
+        {
+            PluginName = "Varp-Drive",
+            ProjectPlugins = [],
+            Id = 45,
+        };
+        _ = _context.AddRangeAsync(examplePlugin, examplePlugin2);
+        _ = await _context.SaveChangesAsync();
+
+        var plugins = (await _repository.GetGlobalPluginsAsync("Varp", null, null)).ToList();
+
+        Assert.That(plugins, Has.Count.EqualTo(1));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(plugins.First().PluginName, Is.EqualTo("Varp-Drive"));
+            Assert.That(plugins.First().Id, Is.EqualTo(45));
         });
     }
 
     [Test]
     public async Task GetGlobalPlugins_NoPlugins_Test()
     {
-        var plugin = await _repository.GetGlobalPluginsAsync();
+        var plugin = await _repository.GetGlobalPluginsAsync(null, null, null);
 
         Assert.That(plugin, Is.Empty);
     }
@@ -356,6 +497,7 @@ public class PluginsRepositoryTest : TestsWithDatabase
     [Test]
     public async Task GetAllUnarchivedPluginsForProjectIdAsync_ShouldReturnOnlyUnarchivedPlugins()
     {
+        _context.Companies.Add(new Company { Id = 1, CompanyName = "A" });
         var project = new Project
         {
             Id = 1,
@@ -411,6 +553,7 @@ public class PluginsRepositoryTest : TestsWithDatabase
     [Test]
     public async Task GetAllUnarchivedPluginsForProjectIdAsync_ShouldReturnEmptyWhenNoUnarchivedPlugins()
     {
+        _context.Companies.Add(new Company { Id = 1, CompanyName = "A" });
         var project = new Project
         {
             Id = 1,
@@ -448,6 +591,7 @@ public class PluginsRepositoryTest : TestsWithDatabase
     [Test]
     public async Task GetAllUnarchivedPluginsForProjectIdAsync_ShouldReturnEmptyWhenNoPluginsForProject()
     {
+        _context.Companies.Add(new Company { Id = 1, CompanyName = "A" });
         var project = new Project
         {
             Id = 1,
@@ -469,6 +613,7 @@ public class PluginsRepositoryTest : TestsWithDatabase
     [Test]
     public async Task GetAllUnarchivedPluginsForProjectIdAsync_ShouldReturnEmptyWhenAllPluginsAreArchived()
     {
+        _context.Companies.Add(new Company { Id = 1, CompanyName = "A" });
         var project = new Project
         {
             Id = 1,
@@ -508,6 +653,7 @@ public class PluginsRepositoryTest : TestsWithDatabase
     [Test]
     public async Task GetAllUnarchivedPluginsForProjectIdAsync_ShouldReturnOnlyUnarchivedWhenMixOfArchivedAndUnarchived()
     {
+        _context.Companies.Add(new Company { Id = 1, CompanyName = "A" });
         var project = new Project
         {
             Id = 1,
@@ -562,6 +708,7 @@ public class PluginsRepositoryTest : TestsWithDatabase
     [Test]
     public async Task GetAllUnarchivedPluginsForProjectIdAsync_ShouldReturnPluginsBelongingToTheSpecifiedProject()
     {
+        _context.Companies.Add(new Company { Id = 1, CompanyName = "A" });
         var project1 = new Project
         {
             Id = 1,
@@ -631,6 +778,7 @@ public class PluginsRepositoryTest : TestsWithDatabase
     [Test]
     public async Task TestDeletePlugins()
     {
+        _context.Companies.Add(new Company { Id = 1, CompanyName = "A" });
         // Arrange
         var project1 = new Project
         {
@@ -705,6 +853,7 @@ public class PluginsRepositoryTest : TestsWithDatabase
     [Test]
     public async Task TestDeleteProjectPlugins()
     {
+        _context.Companies.Add(new Company { Id = 1, CompanyName = "A" });
         // Arrange
         var project1 = new Project
         {
@@ -795,6 +944,7 @@ public class PluginsRepositoryTest : TestsWithDatabase
     [Test]
     public async Task CheckProjectPluginExists_Test()
     {
+        _context.Companies.Add(new Company { Id = 1, CompanyName = "A" });
         _context.Projects.Add(
             new Project
             {

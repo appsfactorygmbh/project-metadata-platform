@@ -10,6 +10,7 @@ using Moq;
 using NUnit.Framework;
 using ProjectMetadataPlatform.Api.Auth;
 using ProjectMetadataPlatform.Api.Auth.Models;
+using ProjectMetadataPlatform.Api.Common;
 using ProjectMetadataPlatform.Api.Common.Models;
 using ProjectMetadataPlatform.Api.Errors;
 using ProjectMetadataPlatform.Application.Auth;
@@ -133,10 +134,14 @@ public class Tests
             .Setup(m =>
                 m.Send<
                     GetAllApiTokensQuery,
-                    (IEnumerable<ApiToken>, IEnumerable<AuthorizationConstants.Actions>)
+                    (
+                        IEnumerable<ApiToken>,
+                        IEnumerable<AuthorizationConstants.Actions>,
+                        ApiTokenCursor?
+                    )
                 >(It.IsAny<GetAllApiTokensQuery>(), It.IsAny<CancellationToken>())
             )
-            .ReturnsAsync(([], []));
+            .ReturnsAsync(([], [], null));
         var result = await _controller.GetApiTokens();
         Assert.That(result.Result, Is.InstanceOf<OkObjectResult>());
 
@@ -159,7 +164,11 @@ public class Tests
             .Setup(m =>
                 m.Send<
                     GetAllApiTokensQuery,
-                    (IEnumerable<ApiToken>, IEnumerable<AuthorizationConstants.Actions>)
+                    (
+                        IEnumerable<ApiToken>,
+                        IEnumerable<AuthorizationConstants.Actions>,
+                        ApiTokenCursor?
+                    )
                 >(It.IsAny<GetAllApiTokensQuery>(), It.IsAny<CancellationToken>())
             )
             .ReturnsAsync(
@@ -179,10 +188,15 @@ public class Tests
                             ExpirationDate = DateTime.Now,
                         },
                     ],
-                    []
+                    [],
+                    new ApiTokenCursor("Test")
                 )
             );
-        var result = await _controller.GetApiTokens();
+        var result = await _controller.GetApiTokens(
+            null,
+            100,
+            CursorConverter.Encode(new ApiTokenCursor("Cursor"))
+        );
         Assert.That(result.Result, Is.InstanceOf<OkObjectResult>());
 
         var okResult = result.Result as OkObjectResult;
@@ -192,6 +206,9 @@ public class Tests
         var getTokensResponseList = (
             okResult.Value as GetListResponse<GetApiTokenDetailsResponse>
         )!.Resources.ToList();
+        var cursorResponse = (
+            okResult.Value as GetListResponse<GetApiTokenDetailsResponse>
+        )!.Cursor;
         Assert.That(getTokensResponseList, Is.Not.Null);
 
         Assert.That(getTokensResponseList, Has.Count.EqualTo(2));
@@ -199,6 +216,7 @@ public class Tests
         Assert.That(getTokensResponseList[0].Name, Is.EqualTo("Token1"));
         Assert.That(getTokensResponseList[1].Id, Is.EqualTo(2));
         Assert.That(getTokensResponseList[1].Name, Is.EqualTo("Token2"));
+        Assert.That(cursorResponse, Is.EqualTo(CursorConverter.Encode(new ApiTokenCursor("Test"))));
     }
 
     [Test]
@@ -208,7 +226,11 @@ public class Tests
             .Setup(mediator =>
                 mediator.Send<
                     GetAllApiTokensQuery,
-                    (IEnumerable<ApiToken>, IEnumerable<AuthorizationConstants.Actions>)
+                    (
+                        IEnumerable<ApiToken>,
+                        IEnumerable<AuthorizationConstants.Actions>,
+                        ApiTokenCursor?
+                    )
                 >(It.IsAny<GetAllApiTokensQuery>(), It.IsAny<CancellationToken>())
             )
             .ThrowsAsync(new InvalidDataException("An error message"));

@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
 using NUnit.Framework;
+using ProjectMetadataPlatform.Api.Common;
 using ProjectMetadataPlatform.Api.Common.Models;
 using ProjectMetadataPlatform.Api.Companies;
 using ProjectMetadataPlatform.Api.Companies.Models;
@@ -36,10 +37,14 @@ public class CompaniesControllerTest
             .Setup(m =>
                 m.Send<
                     GetAllCompaniesQuery,
-                    (IEnumerable<Company>, IEnumerable<AuthorizationConstants.Actions>)
+                    (
+                        IEnumerable<Company>,
+                        IEnumerable<AuthorizationConstants.Actions>,
+                        CompanyCursor?
+                    )
                 >(It.IsAny<GetAllCompaniesQuery>(), It.IsAny<CancellationToken>())
             )
-            .ReturnsAsync(([], []));
+            .ReturnsAsync(([], [], null));
         var result = await _controller.Get();
         Assert.That(result.Result, Is.InstanceOf<OkObjectResult>());
 
@@ -62,7 +67,11 @@ public class CompaniesControllerTest
             .Setup(m =>
                 m.Send<
                     GetAllCompaniesQuery,
-                    (IEnumerable<Company>, IEnumerable<AuthorizationConstants.Actions>)
+                    (
+                        IEnumerable<Company>,
+                        IEnumerable<AuthorizationConstants.Actions>,
+                        CompanyCursor?
+                    )
                 >(It.IsAny<GetAllCompaniesQuery>(), It.IsAny<CancellationToken>())
             )
             .ReturnsAsync(
@@ -71,10 +80,15 @@ public class CompaniesControllerTest
                         new Company { Id = 1, CompanyName = "Company1" },
                         new Company { Id = 2, CompanyName = "Company2" },
                     ],
-                    []
+                    [],
+                    new CompanyCursor("Test")
                 )
             );
-        var result = await _controller.Get();
+        var result = await _controller.Get(
+            null,
+            30,
+            CursorConverter.Encode(new CompanyCursor("Cursor"))
+        );
         Assert.That(result.Result, Is.InstanceOf<OkObjectResult>());
 
         var okResult = result.Result as OkObjectResult;
@@ -84,6 +98,9 @@ public class CompaniesControllerTest
         var getCompaniesResponseList = (
             okResult.Value as GetListResponse<GetCompanyResponse>
         )!.Resources.ToList();
+        var getCompaniesResponseCursor = (
+            okResult.Value as GetListResponse<GetCompanyResponse>
+        )!.Cursor;
         Assert.That(getCompaniesResponseList, Is.Not.Null);
 
         Assert.That(getCompaniesResponseList, Has.Count.EqualTo(2));
@@ -91,6 +108,10 @@ public class CompaniesControllerTest
         Assert.That(getCompaniesResponseList[0].CompanyName, Is.EqualTo("Company1"));
         Assert.That(getCompaniesResponseList[1].Id, Is.EqualTo(2));
         Assert.That(getCompaniesResponseList[1].CompanyName, Is.EqualTo("Company2"));
+        Assert.That(
+            getCompaniesResponseCursor,
+            Is.EqualTo(CursorConverter.Encode(new CompanyCursor("Test")))
+        );
     }
 
     [Test]
@@ -100,7 +121,11 @@ public class CompaniesControllerTest
             .Setup(mediator =>
                 mediator.Send<
                     GetAllCompaniesQuery,
-                    (IEnumerable<Company>, IEnumerable<AuthorizationConstants.Actions>)
+                    (
+                        IEnumerable<Company>,
+                        IEnumerable<AuthorizationConstants.Actions>,
+                        CompanyCursor?
+                    )
                 >(It.IsAny<GetAllCompaniesQuery>(), It.IsAny<CancellationToken>())
             )
             .ThrowsAsync(new InvalidDataException("An error message"));

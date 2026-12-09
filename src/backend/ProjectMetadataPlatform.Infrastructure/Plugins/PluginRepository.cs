@@ -2,6 +2,7 @@
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using ProjectMetadataPlatform.Application.Interfaces;
+using ProjectMetadataPlatform.Application.Plugins;
 using ProjectMetadataPlatform.Domain.Errors.PluginExceptions;
 using ProjectMetadataPlatform.Domain.Errors.ProjectExceptions;
 using ProjectMetadataPlatform.Domain.Plugins;
@@ -117,7 +118,7 @@ public class PluginRepository : RepositoryBase<Plugin>, IPluginRepository
     /// </summary>
     /// <param name="id">The unique identifier of the plugin to retrieve.</param>
     /// <returns>A task that represents the asynchronous operation. The task result contains the Plugin that matches the provided id.</returns>
-    public async Task<Plugin?> GetPluginByIdAsync(int id)
+    public async Task<Plugin> GetPluginByIdAsync(int id)
     {
         return await _context
             .Plugins.Where(p => p.Id == id)
@@ -152,9 +153,26 @@ public class PluginRepository : RepositoryBase<Plugin>, IPluginRepository
     /// Gets all global plugins from the database.
     /// </summary>
     /// <returns>All global plugins</returns>
-    public async Task<IQueryable<Plugin>> GetGlobalPluginsAsync()
+    public async Task<IQueryable<Plugin>> GetGlobalPluginsAsync(
+        string? name,
+        bool? isArchived,
+        PluginCursor? cursor
+    )
     {
-        return _context.Plugins;
+        var query = GetEverything();
+        if (name != null)
+        {
+            query = query.Where(r => EF.Functions.ILike(r.PluginName, $"%{name.Trim()}%"));
+        }
+        if (isArchived != null)
+        {
+            query = query.Where(p => p.IsArchived == isArchived);
+        }
+        if (cursor != null)
+        {
+            query = query.Where(p => p.PluginName.CompareTo(cursor.PluginName) > 0);
+        }
+        return query.OrderBy(p => p.PluginName);
     }
 
     /// <summary>

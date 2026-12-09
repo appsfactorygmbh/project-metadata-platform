@@ -414,19 +414,24 @@ themes.forEach((theme) => {
         },
       }).as('refreshToken');
 
+      cy.intercept('GET', '/Logs?*', {
+        statusCode: 200,
+        body: { resources: logs, permissions: ['CREATE'] },
+      }).as('getLogs');
+
       cy.intercept('GET', '/Logs?projectId=*', {
         statusCode: 200,
-        body: [],
+        body: { resources: [], cursor: null, permissions: [] },
       }).as('projectLogs');
 
       cy.intercept('GET', '/Users/**', { statusCode: 200, body: users[1] }).as(
         'getUser',
       );
-      cy.intercept('GET', '/Users', {
+      cy.intercept('GET', '/Users?*', {
         statusCode: 200,
         body: {
           schemas: ['urn:ietf:params:scim:api:messages:2.0:ListResponse'],
-          totalResults: 13,
+          totalResults: users.length,
           Resources: users,
           permissions: ['CREATE'],
         },
@@ -435,7 +440,7 @@ themes.forEach((theme) => {
         'getMe',
       );
 
-      cy.intercept('GET', '/Companies', {
+      cy.intercept('GET', '/Companies?*', {
         statusCode: 200,
         body: { resources: companies, permissions: ['CREATE'] },
       }).as('getCompanies');
@@ -444,7 +449,7 @@ themes.forEach((theme) => {
         body: companies[0],
       }).as('getCompany');
 
-      cy.intercept('GET', '/BusinessUnits', {
+      cy.intercept('GET', '/BusinessUnits?*', {
         statusCode: 200,
         body: { resources: businessUnits, permissions: ['CREATE'] },
       }).as('getBusinessUnits');
@@ -453,7 +458,7 @@ themes.forEach((theme) => {
         body: businessUnits[0],
       }).as('getBusinessUnit');
 
-      cy.intercept('GET', '/Departments', {
+      cy.intercept('GET', '/Departments?*', {
         statusCode: 200,
         body: { resources: departments, permissions: ['CREATE'] },
       }).as('getDepartments');
@@ -462,7 +467,7 @@ themes.forEach((theme) => {
         body: departments[0],
       }).as('getDepartment');
 
-      cy.intercept('GET', '/OfficeLocations', {
+      cy.intercept('GET', '/OfficeLocations?*', {
         statusCode: 200,
         body: { resources: officeLocations, permissions: ['CREATE'] },
       }).as('getOfficeLocations');
@@ -471,7 +476,7 @@ themes.forEach((theme) => {
         body: officeLocations[0],
       }).as('getOfficeLocation');
 
-      cy.intercept('GET', '/Auth/ApiTokens', {
+      cy.intercept('GET', '/Auth/ApiTokens?*', {
         statusCode: 200,
         body: { resources: apiTokens, permissions: ['CREATE'] },
       }).as('getApiTokens');
@@ -480,7 +485,7 @@ themes.forEach((theme) => {
         body: apiTokens[0],
       }).as('getApiToken');
 
-      cy.intercept('GET', '/Teams', {
+      cy.intercept('GET', '/Teams?*', {
         statusCode: 200,
         body: { resources: teams, permissions: ['CREATE'] },
       }).as('getTeams');
@@ -488,7 +493,7 @@ themes.forEach((theme) => {
         'getTeam',
       );
 
-      cy.intercept('GET', '/Billing', {
+      cy.intercept('GET', '/Billing?*', {
         statusCode: 200,
         body: { resources: globalBillingList, permissions: ['CREATE'] },
       }).as('getBillingList');
@@ -497,12 +502,12 @@ themes.forEach((theme) => {
         body: globalBillingList[0],
       }).as('getBilling');
 
-      cy.intercept('GET', '/Plugins', {
+      cy.intercept('GET', '/Plugins?*', {
         statusCode: 200,
         body: { resources: globalPlugins, permissions: ['CREATE'] },
       }).as('getPlugins');
 
-      cy.intercept('GET', '/Projects', {
+      cy.intercept('GET', '/Projects?*', {
         statusCode: 200,
         body: { resources: projects, permissions: ['CREATE'] },
       }).as('getProjects');
@@ -524,7 +529,7 @@ themes.forEach((theme) => {
       }).as('getUnarchivedProjectPlugins');
       cy.intercept('GET', '/Logs', {
         statusCode: 200,
-        body: logs,
+        body: { resources: logs, permissions: ['CREATE'] },
       }).as('getLogs');
       cy.intercept('GET', '/Authorization/Resources', {
         statusCode: 200,
@@ -551,12 +556,15 @@ themes.forEach((theme) => {
     });
 
     it('captures the login screen', () => {
-      cy.window().then((win) => {
-        win.localStorage.removeItem('auth_token');
+      cy.visit('/login', {
+        onBeforeLoad(win) {
+          win.localStorage.removeItem('auth_token');
+        },
       });
-      cy.visit('/login');
 
       cy.get('form').should('be.visible');
+      cy.document().its('fonts.ready');
+      cy.wait(waitTime);
 
       cy.screenshot('login-screen-' + theme, {
         overwrite: true,
@@ -749,7 +757,6 @@ themes.forEach((theme) => {
             .click({ force: true });
         });
 
-      cy.wait('@getBillingList');
       cy.wait(waitTime);
       cy.contains('Add Billing to Plugin:').should('be.visible').click();
 
@@ -764,6 +771,8 @@ themes.forEach((theme) => {
       cy.visit('/settings/user-management?userId=' + users[1].externalId);
       cy.wait(['@getUsers', '@getUser']);
       cy.wait(waitTime);
+
+      cy.get('.menuItem').should('be.visible');
       cy.screenshot('user-management-view-' + theme, {
         overwrite: true,
         capture: 'viewport',
@@ -794,6 +803,7 @@ themes.forEach((theme) => {
       cy.visit('/settings/team-management?teamId=' + teams[0].id);
       cy.wait(['@getTeams', '@getTeam']);
       cy.wait(waitTime);
+      cy.get('.menuItem').should('be.visible');
       cy.screenshot('team-management-view-' + theme, {
         overwrite: true,
         capture: 'viewport',
@@ -806,7 +816,7 @@ themes.forEach((theme) => {
       cy.wait(['@getTeams', '@getBusinessUnits']);
       cy.contains('.ant-modal-title', 'Create Team').click();
       cy.wait(waitTime);
-
+      cy.get('.menuItem').should('be.visible');
       cy.screenshot('team-creation-view-' + theme, {
         overwrite: true,
         capture: 'viewport',
@@ -820,6 +830,7 @@ themes.forEach((theme) => {
       );
       cy.wait(['@getDepartments', '@getDepartment']);
       cy.wait(waitTime);
+      cy.get('.menuItem').should('be.visible');
       cy.screenshot('department-management-view-' + theme, {
         overwrite: true,
         capture: 'viewport',
@@ -832,7 +843,7 @@ themes.forEach((theme) => {
       cy.wait(['@getDepartments']);
       cy.contains('.ant-modal-title', 'Create Department').click();
       cy.wait(waitTime);
-
+      cy.get('.menuItem').should('be.visible');
       cy.screenshot('department-creation-view-' + theme, {
         overwrite: true,
         capture: 'viewport',
@@ -844,6 +855,7 @@ themes.forEach((theme) => {
       cy.visit('/settings/company-management?companyId=' + companies[0].id);
       cy.wait(['@getCompanies', '@getCompany']);
       cy.wait(waitTime);
+      cy.get('.menuItem').should('be.visible');
       cy.screenshot('company-management-view-' + theme, {
         overwrite: true,
         capture: 'viewport',
@@ -856,7 +868,7 @@ themes.forEach((theme) => {
       cy.wait(['@getCompanies']);
       cy.contains('.ant-modal-title', 'Create Company').click();
       cy.wait(waitTime);
-
+      cy.get('.menuItem').should('be.visible');
       cy.screenshot('company-creation-view-' + theme, {
         overwrite: true,
         capture: 'viewport',
@@ -871,6 +883,7 @@ themes.forEach((theme) => {
       );
       cy.wait(['@getBusinessUnits', '@getBusinessUnit']);
       cy.wait(waitTime);
+      cy.get('.menuItem').should('be.visible');
       cy.screenshot('business-unit-management-view-' + theme, {
         overwrite: true,
         capture: 'viewport',
@@ -883,7 +896,7 @@ themes.forEach((theme) => {
       cy.wait(['@getBusinessUnits']);
       cy.contains('.ant-modal-title', 'Create Business Unit').click();
       cy.wait(waitTime);
-
+      cy.get('.menuItem').should('be.visible');
       cy.screenshot('business-unit-creation-view-' + theme, {
         overwrite: true,
         capture: 'viewport',
@@ -898,6 +911,7 @@ themes.forEach((theme) => {
       );
       cy.wait(['@getOfficeLocations', '@getOfficeLocation']);
       cy.wait(waitTime);
+      cy.get('.menuItem').should('be.visible');
       cy.screenshot('office-location-management-view-' + theme, {
         overwrite: true,
         capture: 'viewport',
@@ -910,7 +924,7 @@ themes.forEach((theme) => {
       cy.wait(['@getOfficeLocations']);
       cy.contains('.ant-modal-title', 'Create Office Location').click();
       cy.wait(waitTime);
-
+      cy.get('.menuItem').should('be.visible');
       cy.screenshot('office-location-creation-view-' + theme, {
         overwrite: true,
         capture: 'viewport',
@@ -925,6 +939,7 @@ themes.forEach((theme) => {
       );
       cy.wait(['@getBillingList', '@getBilling']);
       cy.wait(waitTime);
+      cy.get('.menuItem').should('be.visible');
       cy.screenshot('global-billing-management-view-' + theme, {
         overwrite: true,
         capture: 'viewport',
@@ -940,7 +955,7 @@ themes.forEach((theme) => {
         'Create Global Billing Information',
       ).click();
       cy.wait(waitTime);
-
+      cy.get('.menuItem').should('be.visible');
       cy.screenshot('global-billing-creation-view-' + theme, {
         overwrite: true,
         capture: 'viewport',
@@ -952,6 +967,7 @@ themes.forEach((theme) => {
       cy.visit('/settings/api-token-management?tokenId=' + apiTokens[0].id);
       cy.wait(['@getApiTokens', '@getApiToken']);
       cy.wait(waitTime);
+      cy.get('.menuItem').should('be.visible');
       cy.screenshot('api-token-management-view-' + theme, {
         overwrite: true,
         capture: 'viewport',
@@ -964,7 +980,7 @@ themes.forEach((theme) => {
       cy.wait(['@getApiTokens']);
       cy.contains('.ant-modal-title', 'Create API-Token').click();
       cy.wait(waitTime);
-
+      cy.get('.menuItem').should('be.visible');
       cy.screenshot('api-token-creation-view-' + theme, {
         overwrite: true,
         capture: 'viewport',
@@ -976,6 +992,7 @@ themes.forEach((theme) => {
       cy.visit('/settings/global-plugins');
       cy.wait(['@getPlugins']);
       cy.wait(waitTime);
+      cy.get('.menuItem').should('be.visible');
       cy.screenshot('global-plugin-view-' + theme, {
         overwrite: true,
         capture: 'viewport',
@@ -988,7 +1005,7 @@ themes.forEach((theme) => {
       cy.wait(['@getPlugins']);
       cy.contains('.ant-modal-title', 'Create Plugin').click();
       cy.wait(waitTime);
-
+      cy.get('.menuItem').should('be.visible');
       cy.screenshot('global-plugin-creation-view-' + theme, {
         overwrite: true,
         capture: 'viewport',
@@ -1001,7 +1018,7 @@ themes.forEach((theme) => {
       cy.wait(['@getPlugins']);
       cy.contains('.ant-modal-title', 'Edit Plugin').click();
       cy.wait(waitTime);
-
+      cy.get('.menuItem').should('be.visible');
       cy.screenshot('global-plugin-edit-view-' + theme, {
         overwrite: true,
         capture: 'viewport',
@@ -1012,7 +1029,7 @@ themes.forEach((theme) => {
     it('captures the global logs view', () => {
       cy.visit('/settings/global-logs');
       cy.wait(['@getLogs']);
-
+      cy.get('.menuItem').should('be.visible');
       cy.screenshot('global-logs-view-' + theme, {
         overwrite: true,
         capture: 'viewport',
@@ -1025,6 +1042,7 @@ themes.forEach((theme) => {
 
       cy.wait(['@getResources', '@getPermissions']);
       cy.wait(waitTime);
+      cy.get('.menuItem').should('be.visible');
       cy.screenshot('authorization-view-' + theme, {
         overwrite: true,
         capture: 'viewport',

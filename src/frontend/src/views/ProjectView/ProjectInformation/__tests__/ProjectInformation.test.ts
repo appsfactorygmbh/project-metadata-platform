@@ -95,11 +95,11 @@ describe('ProjectInformation.vue', () => {
     expect(infoCards[1].text()).toContain('Client\xa0Name');
     expect(infoCards[1].text()).toContain('ZDF');
 
-    expect(infoCards[2].text()).toContain('Company');
-    expect(infoCards[2].text()).toContain('Appsfactory');
+    expect(infoCards[4].text()).toContain('Company');
+    expect(infoCards[4].text()).toContain('Appsfactory');
 
     expect(infoCards[3].text()).toContain('Company\xa0State');
-    expect(infoCards[4].text()).toContain('ISMS\xa0Level');
+    expect(infoCards[2].text()).toContain('ISMS\xa0Level');
     expect(infoCards[6].text()).toContain('Team\xa0Name');
     expect(infoCards[6].text()).toContain('42');
 

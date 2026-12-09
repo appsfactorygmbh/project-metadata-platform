@@ -17,11 +17,26 @@ type StoreState = {
   isLoadingGlobalPlugins: boolean;
   isLoadingDelete: boolean;
   removedSuccessfully: boolean;
+  cursor: string | null;
+  isFetchingMore: boolean;
+  limit: number | undefined;
+  isArchived: boolean;
+  searchQuery: string;
 };
 
 type StoreActions = {
   refreshAuth: () => void;
-  fetchAll: () => Promise<void>;
+  setSearchQuery: (query: string) => void;
+  fetchAll: (reset?: boolean) => Promise<void>;
+  fetchPage: (params?: {
+    name?: string;
+    isArchived?: boolean;
+    cursor?: string | null;
+    limit?: number;
+  }) => Promise<GlobalPluginListModel>;
+  setCursor: (cursor: string | null) => void;
+  setFetchingMore: (status: boolean) => void;
+  setIsArchived: (status: boolean) => void;
   fetch: (pluginId: number) => Promise<GlobalPluginModel | undefined>;
   create: (plugin: CreateGlobalPluginModel) => Promise<void>;
   update: (
@@ -46,6 +61,10 @@ type StoreGetters = {
   getIsLoadingGlobalPlugins: () => boolean;
   getIsLoadingDelete: () => boolean;
   getRemovedSuccessfully: () => boolean;
+  getCursor: () => string | null;
+  getIsFetchingMore: () => boolean;
+  getIsArchived: () => boolean;
+  getSearchQuery: () => string;
 };
 
 type Store = PiniaStore<'globalPlugin', StoreState, StoreGetters, StoreActions>;
@@ -59,6 +78,11 @@ export const useGlobalPluginStore = (pinia: Pinia = piniaInstance): Store => {
         isLoadingGlobalPlugins: false,
         isLoadingDelete: false,
         removedSuccessfully: true,
+        cursor: null,
+        searchQuery: '',
+        isFetchingMore: false,
+        limit: Number(import.meta.env.VITE_LIST_PAGINATION_LIMIT) || undefined,
+        isArchived: false,
       },
 
       getters: {
@@ -77,13 +101,27 @@ export const useGlobalPluginStore = (pinia: Pinia = piniaInstance): Store => {
         getPermissions(): ResourceActions[] {
           return this.permissions;
         },
+        getCursor(): string | null {
+          return this.cursor;
+        },
+        getIsFetchingMore(): boolean {
+          return this.isFetchingMore;
+        },
+        getIsArchived(): boolean {
+          return this.isArchived;
+        },
+        getSearchQuery(): string {
+          return this.searchQuery;
+        },
       },
 
       actions: {
         refreshAuth(): void {
           this.initApi();
         },
-
+        setSearchQuery(query: string) {
+          this.searchQuery = query;
+        },
         setGlobalPlugins(globalPlugins: GlobalPluginModel[]): void {
           this.globalPlugins = globalPlugins;
         },
@@ -96,7 +134,15 @@ export const useGlobalPluginStore = (pinia: Pinia = piniaInstance): Store => {
         setRemovedSuccessfully(status: boolean): void {
           this.removedSuccessfully = status;
         },
-
+        setCursor(cursor: string | null) {
+          this.cursor = cursor;
+        },
+        setFetchingMore(status: boolean) {
+          this.isFetchingMore = status;
+        },
+        setIsArchived(status: boolean) {
+          this.isArchived = status;
+        },
         async findPlugin(id: GlobalPluginModel['id']) {
           let plugin =
             this.globalPlugins.find((plugin) => plugin.id === id) ?? null;
@@ -104,25 +150,79 @@ export const useGlobalPluginStore = (pinia: Pinia = piniaInstance): Store => {
           return plugin;
         },
 
-        async fetchAll() {
+        async fetchAll(reset = true) {
           try {
-            this.setLoadingGlobalPlugins(true);
-            const globalPlugins: GlobalPluginListModel = await this.callApi(
+            if (reset) {
+              this.setLoadingGlobalPlugins(true);
+              this.setCursor(null);
+              this.setGlobalPlugins([]);
+            } else {
+              this.setFetchingMore(true);
+            }
+
+            const trimmedName = this.searchQuery.trim();
+            const payload: {
+              limit: number | undefined;
+              cursor?: string;
+              isArchived: boolean;
+              name?: string;
+            } = {
+              limit: this.limit,
+              isArchived: this.isArchived,
+              ...(trimmedName ? { name: trimmedName } : {}),
+            };
+            if (!reset && this.cursor) {
+              payload.cursor = this.cursor;
+            }
+
+            const pluginsGet: GlobalPluginListModel = await this.callApi(
               'pluginsGet',
-              {},
+              payload,
             );
-            this.setGlobalPlugins(globalPlugins.resources);
-            this.setPermissions(globalPlugins.permissions);
+
+            if (reset) {
+              this.setGlobalPlugins(pluginsGet.resources);
+            } else {
+              this.setGlobalPlugins([
+                ...this.globalPlugins,
+                ...pluginsGet.resources,
+              ]);
+            }
+
+            this.setPermissions(pluginsGet.permissions);
+            this.setCursor(pluginsGet.cursor ?? null);
           } finally {
             this.setLoadingGlobalPlugins(false);
+            this.setFetchingMore(false);
           }
+        },
+        async fetchPage(params?: {
+          name?: string;
+          isArchived?: boolean;
+          cursor?: string | null;
+          limit?: number;
+        }): Promise<GlobalPluginListModel> {
+          const trimmedName = params?.name?.trim();
+          return this.callApi('pluginsGet', {
+            limit: params?.limit ?? this.limit,
+            ...(trimmedName ? { name: trimmedName } : {}),
+            ...(params?.isArchived !== undefined
+              ? { isArchived: params.isArchived }
+              : {}),
+            ...(params?.cursor ? { cursor: params.cursor } : {}),
+          });
         },
 
         async fetch(pluginId: number) {
-          if (this.globalPlugins.length === 0) {
-            await this.fetchAll();
+          try {
+            this.setLoadingGlobalPlugins(true);
+            const pluginGet = await this.callApi('pluginsPluginIdGet', {
+              pluginId: pluginId,
+            });
+            return pluginGet;
+          } finally {
+            this.setLoadingGlobalPlugins(false);
           }
-          return this.globalPlugins.find((plugin) => plugin.id === pluginId);
         },
 
         async delete(pluginId: number) {
@@ -150,10 +250,10 @@ export const useGlobalPluginStore = (pinia: Pinia = piniaInstance): Store => {
               },
             });
             if (response) {
-              this.fetchAll();
+              this.fetchAll(true);
             }
           } finally {
-            this.setIsLoading(false);
+            this.setLoadingGlobalPlugins(false);
           }
         },
 
@@ -169,7 +269,7 @@ export const useGlobalPluginStore = (pinia: Pinia = piniaInstance): Store => {
               },
             });
             if (response) {
-              this.fetchAll();
+              this.fetchAll(true);
               return response;
             } else {
               throw new Error('Failed to update global plugin');
@@ -195,7 +295,7 @@ export const useGlobalPluginStore = (pinia: Pinia = piniaInstance): Store => {
           });
           this.setRemovedSuccessfully(true);
           this.setLoadingDelete(false);
-          this.fetchAll();
+          this.fetchAll(true);
         },
 
         async unarchive(pluginId: GlobalPluginModel['id']) {
@@ -206,7 +306,7 @@ export const useGlobalPluginStore = (pinia: Pinia = piniaInstance): Store => {
             isArchived: false,
           });
           this.setLoadingGlobalPlugins(false);
-          this.fetchAll();
+          this.fetchAll(true);
         },
       },
     },

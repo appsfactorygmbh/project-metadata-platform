@@ -17,8 +17,7 @@
   import ConfirmationDialog from '@/components/Modal/ConfirmAction.vue';
   import { useEditing, useThemeToken } from '@/utils/hooks';
   import { ResourceActions } from '@/models/utils';
-  import type { Rule } from 'ant-design-vue/es/form';
-  import type { DepartmentModel } from '@/models/Department';
+
   import { App } from 'ant-design-vue';
   import router from '@/router';
 
@@ -222,35 +221,6 @@
   const openCancelModal = () => {
     isCancelModalOpen.value = true;
   };
-
-  const isUniqueDepartmentName = (_rule: Rule, name: string) => {
-    const departments: DepartmentModel[] = departmentStore.getDepartments;
-    const currentDepartment: DepartmentModel | undefined =
-      departmentStore.getDepartment;
-    if (!currentDepartment) {
-      return Promise.reject(new Error('Current department undefined'));
-    }
-    if (
-      departments?.every(
-        (department) =>
-          department.departmentName !== name ||
-          name === currentDepartment.departmentName,
-      )
-    ) {
-      return Promise.resolve();
-    }
-    return Promise.reject(new Error('This department name is already in use.'));
-  };
-
-  const departmentNameRules: Rule[] = [
-    {
-      required: true,
-      message: 'Please insert an unique department name.',
-      validator: isUniqueDepartmentName,
-      trigger: 'change',
-      type: 'string',
-    },
-  ];
 </script>
 <template>
   <ConfirmationDialog
@@ -289,7 +259,6 @@
             v-model:value="formData.departmentName"
             attribute-name="departmentName"
             :placeholder="department?.departmentName ?? ''"
-            :rules="departmentNameRules"
           />
         </EditableTextField>
       </a-flex>

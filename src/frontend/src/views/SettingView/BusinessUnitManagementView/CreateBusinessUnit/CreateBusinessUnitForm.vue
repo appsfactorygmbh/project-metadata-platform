@@ -4,7 +4,7 @@
   import { reactive, toRaw } from 'vue';
   import type { RulesObject } from '@/components/Form/types';
   import type { CreateBusinessUnitFormData } from './CreateBusinessUnitFormData.ts';
-  import { CreateIsUniqueBusinessUnitName } from '@/utils/form/userValidation.ts';
+
   import type { CreateBusinessUnitModel } from '@/models/BusinessUnit/CreateBusinessUnitModel.ts';
   import type { BusinessUnitStore } from '@/store/BusinessUnitStore.ts';
 
@@ -48,15 +48,7 @@
     reactive<CreateBusinessUnitFormData>(initialValues);
 
   const rulesRef = reactive<RulesObject<CreateBusinessUnitFormData>>({
-    businessUnitName: [
-      {
-        required: true,
-        message: 'Please insert an unique business unit name.',
-        validator: CreateIsUniqueBusinessUnitName(businessUnitStore),
-        trigger: 'change',
-        type: 'string',
-      },
-    ],
+    businessUnitName: [],
     inputsDisabled: [
       {
         required: false,

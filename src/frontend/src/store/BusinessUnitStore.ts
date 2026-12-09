@@ -18,6 +18,10 @@ type StoreState = {
   linkedTeams: number[];
   isLoadingBusinessUnit: boolean;
   isLoadingBusinessUnits: boolean;
+  cursor: string | null;
+  isFetchingMore: boolean;
+  limit: number | undefined;
+  searchQuery: string;
 };
 
 type StoreGetters = {
@@ -28,11 +32,22 @@ type StoreGetters = {
   getPermissions: () => ResourceActions[];
   getIsLoadingBusinessUnits: () => boolean;
   getIsLoadingBusinessUnit: () => boolean;
+  getCursor: () => string | null;
+  getIsFetchingMore: () => boolean;
+  getSearchQuery: () => string;
 };
 
 type StoreActions = {
   refreshAuth: () => void;
-  fetchAll: () => Promise<void>;
+  setSearchQuery: (query: string) => void;
+  fetchAll: (reset?: boolean) => Promise<void>;
+  fetchPage: (params?: {
+    name?: string;
+    cursor?: string | null;
+    limit?: number;
+  }) => Promise<BusinessUnitListModel>;
+  setCursor: (cursor: string | null) => void;
+  setFetchingMore: (status: boolean) => void;
   fetch: (businessUnitId: number) => Promise<void>;
   fetchLinkedTeams: (businessUnitId: number) => Promise<void>;
   create: (businessUnitCreate: CreateBusinessUnitModel) => Promise<number>;
@@ -62,6 +77,10 @@ export const useBusinessUnitStore = (pinia: Pinia = piniaInstance): Store => {
         linkedTeams: [],
         isLoadingBusinessUnits: false,
         isLoadingBusinessUnit: false,
+        searchQuery: '',
+        cursor: null,
+        isFetchingMore: false,
+        limit: Number(import.meta.env.VITE_LIST_PAGINATION_LIMIT) || undefined,
       },
 
       getters: {
@@ -87,6 +106,15 @@ export const useBusinessUnitStore = (pinia: Pinia = piniaInstance): Store => {
         },
         getLinkedTeams(): number[] {
           return this.linkedTeams;
+        },
+        getCursor(): string | null {
+          return this.cursor;
+        },
+        getIsFetchingMore(): boolean {
+          return this.isFetchingMore;
+        },
+        getSearchQuery(): string {
+          return this.searchQuery;
         },
       },
 
@@ -116,6 +144,15 @@ export const useBusinessUnitStore = (pinia: Pinia = piniaInstance): Store => {
         setBusinessUnit(businessUnit: BusinessUnitModel) {
           this.businessUnit = businessUnit;
         },
+        setCursor(cursor: string | null) {
+          this.cursor = cursor;
+        },
+        setFetchingMore(status: boolean) {
+          this.isFetchingMore = status;
+        },
+        setSearchQuery(query: string) {
+          this.searchQuery = query;
+        },
         async create(
           businessUnitCreate: CreateBusinessUnitModel,
         ): Promise<number> {
@@ -144,19 +181,64 @@ export const useBusinessUnitStore = (pinia: Pinia = piniaInstance): Store => {
             this.setLoadingBusinessUnit(false);
           }
         },
-        async fetchAll(): Promise<void> {
+        async fetchAll(name = undefined, reset = true): Promise<void> {
           try {
-            this.setLoadingBusinessUnits(true);
+            if (reset) {
+              this.setLoadingBusinessUnits(true);
+              this.setCursor(null);
+              this.setBusinessUnits([]);
+            } else {
+              this.setFetchingMore(true);
+            }
+
+            const trimmedName = this.searchQuery.trim();
+            const payload: {
+              limit: number | undefined;
+              cursor?: string;
+              name?: string;
+            } = {
+              limit: this.limit,
+              ...(trimmedName ? { name: trimmedName } : {}),
+            };
+
+            if (!reset && this.cursor) {
+              payload.cursor = this.cursor;
+            }
+
             const businessUnitsGet: BusinessUnitListModel = await this.callApi(
               'businessUnitsGet',
-              undefined,
+              payload,
             );
-            this.setBusinessUnits(businessUnitsGet.resources);
+
+            if (reset) {
+              this.setBusinessUnits(businessUnitsGet.resources);
+            } else {
+              this.setBusinessUnits([
+                ...this.businessUnits,
+                ...businessUnitsGet.resources,
+              ]);
+            }
+
             this.setPermissions(businessUnitsGet.permissions);
+            this.setCursor(businessUnitsGet.cursor ?? null);
           } finally {
             this.setLoadingBusinessUnits(false);
+            this.setFetchingMore(false);
           }
         },
+        async fetchPage(params?: {
+          name?: string;
+          cursor?: string | null;
+          limit?: number;
+        }): Promise<BusinessUnitListModel> {
+          const trimmedName = params?.name?.trim();
+          return this.callApi('businessUnitsGet', {
+            limit: params?.limit ?? this.limit,
+            ...(trimmedName ? { name: trimmedName } : {}),
+            ...(params?.cursor ? { cursor: params.cursor } : {}),
+          });
+        },
+
         async delete(businessUnitId: number): Promise<void> {
           try {
             this.setLoadingBusinessUnit(true);
