@@ -215,7 +215,13 @@
     const s = singleSorter as SorterResult<ProjectSearchModel>;
     const field = s?.field ? String(s.field) : undefined;
     const order = s?.order ?? null;
-    sortState.field = order ? field : undefined;
+    const nextField = order ? field : undefined;
+
+    if (sortState.field === nextField && sortState.order === order) {
+      return;
+    }
+
+    sortState.field = nextField;
     sortState.order = order;
     emit('sort-change', sortState.field, order ?? undefined);
   };
@@ -334,6 +340,7 @@
           <PaginatedSelect
             v-if="(column as SearchableColumn).paginatedFilter"
             mode="multiple"
+            style="width: 100%"
             :value="selectedKeys as string[]"
             :placeholder="
               (column as SearchableColumn).paginatedFilter!.placeholder ??
