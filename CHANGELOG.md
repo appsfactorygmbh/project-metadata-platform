@@ -1,5 +1,32 @@
 # Changelog
 
+## [4.0.0](https://github.com/appsfactorygmbh/project-metadata-platform/compare/v3.0.0...v4.0.0) (2026-12-10)
+
+
+### ⚠ BREAKING CHANGES
+
+* **backend:** Add Pagination and new Search Functionality for Logs and Projects
+
+### Features
+
+* **backend:** add "co" scim filter; ([ff1a7c3](https://github.com/appsfactorygmbh/project-metadata-platform/commit/ff1a7c3ccca80bf0600cd9fbdc35ea75084bed4d))
+* **backend:** Add Cursor Pagination ([0737c23](https://github.com/appsfactorygmbh/project-metadata-platform/commit/0737c23578996513e92c946d529214ea7727e856))
+* **backend:** Add Get Global Plugin By Id Endpoint ([31dbdb9](https://github.com/appsfactorygmbh/project-metadata-platform/commit/31dbdb93efa860bfe5a8ee851a2274ec94135f0a))
+* **backend:** add isArchived filter for global Plugins ([94838a6](https://github.com/appsfactorygmbh/project-metadata-platform/commit/94838a652e1279b8d81c3fdf0bb4039b42cb07ce))
+* **backend:** add name search funtionality to all endpoints; ([776fa0e](https://github.com/appsfactorygmbh/project-metadata-platform/commit/776fa0eeae6c6ab41bbd493bf67845824c17560c))
+* **backend:** Add Pagination and new Search Functionality for Logs and Projects ([49030ac](https://github.com/appsfactorygmbh/project-metadata-platform/commit/49030acb2603c99f092255674aacc8bae41dba8c))
+* **backend:** Add Refresh Token CleanupJob ([ec89b83](https://github.com/appsfactorygmbh/project-metadata-platform/commit/ec89b83c2f7a052073059b1be1b3d708a663d44d))
+* **frontend:** add Pagination for Settings List views ([b406c4f](https://github.com/appsfactorygmbh/project-metadata-platform/commit/b406c4f03eb06269c55bfb9a318cd8fed3213fe6))
+* **frontend:** Add Search and Pagination; ([735b1b9](https://github.com/appsfactorygmbh/project-metadata-platform/commit/735b1b9cb89dda84c5f95576d79ca941c6be0c10))
+* **frontend:** hide date for multiple logs produced at the same time ([0328acc](https://github.com/appsfactorygmbh/project-metadata-platform/commit/0328acc37f96a167fb639584141b52d19e162e37))
+
+
+### Bug Fixes
+
+* **backend:** add new joins to plugins and billing for creating policies; ([0ad317b](https://github.com/appsfactorygmbh/project-metadata-platform/commit/0ad317ba48628474952e61f518e80eac223a0096))
+* **backend:** fix checkrefreshTokenExists method ([2f192b7](https://github.com/appsfactorygmbh/project-metadata-platform/commit/2f192b77f29684aefa923e98bdf72dacc787fd6f))
+* **backend:** replace legacy logs with LogMessages ([4c2c211](https://github.com/appsfactorygmbh/project-metadata-platform/commit/4c2c21186620a2075a4ac279360ac5a1d837e9fd))
+
 ## [3.0.0](https://github.com/appsfactorygmbh/project-metadata-platform/compare/v2.1.0...v3.0.0) (2026-09-10)
 
 
