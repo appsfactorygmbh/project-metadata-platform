@@ -185,7 +185,7 @@ describe('SearchableTable.vue', () => {
     ).resetAll();
     await flushPromises();
 
-    expect(wrapper.emitted('filter-change')?.at(-1)).toEqual([
+    expect(wrapper.emitted('filter-change')?.slice(-1)[0]).toEqual([
       'projectName',
       [],
     ]);
