@@ -2497,10 +2497,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@types/eslint-config-prettier@npm:^6.11.3":
-  version: 6.11.3
-  resolution: "@types/eslint-config-prettier@npm:6.11.3"
-  checksum: 10c0/e49ef5b2cf9bfa173d678f50b392511e5567743a864552257978fcf98a876adcd41bb2fa074505ab4aae94862fb349eda2cf41aec698a4a1db77a2731b1fa1c6
+"@types/eslint-config-prettier@npm:^10.1.8":
+  version: 10.1.8
+  resolution: "@types/eslint-config-prettier@npm:10.1.8"
+  dependencies:
+    eslint-config-prettier: "npm:*"
+  checksum: 10c0/a511e5ed307f814acc3b22ed04cda9024d168dfe93a835cbe2508e6cfa711646cc22f545fc4acd227b675e62723e5e0d231d8471a2b46d4536dac631fb0a6302
   languageName: node
   linkType: hard
 
@@ -7270,7 +7272,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"eslint-config-prettier@npm:^10.1.9":
+"eslint-config-prettier@npm:*, eslint-config-prettier@npm:^10.1.9":
   version: 10.1.9
   resolution: "eslint-config-prettier@npm:10.1.9"
   peerDependencies:
@@ -8164,7 +8166,7 @@ __metadata:
     "@testing-library/jest-dom": "npm:^8.0.0"
     "@testing-library/vue": "npm:^8.1.0"
     "@tsconfig/node20": "npm:^20.1.11"
-    "@types/eslint-config-prettier": "npm:^6.11.3"
+    "@types/eslint-config-prettier": "npm:^10.1.8"
     "@types/eslint__js": "npm:^9.14.0"
     "@types/jest": "npm:^30.0.0"
     "@types/js-cookie": "npm:^3.0.6"
