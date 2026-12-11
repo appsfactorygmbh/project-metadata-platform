@@ -1,19 +1,17 @@
 name: Backend_Unit_Tests
 
 env:
-  DOTNET_VERSION: "10.0.x"
+  DOTNET_VERSION: "11.0.x"
 defaults:
   run:
     working-directory: src/backend
 on:
-
   push:
     paths:
       - "src/backend/**"
     branches:
       - main
   pull_request:
-
     branches:
       - main
 
