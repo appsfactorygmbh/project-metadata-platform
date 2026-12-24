@@ -5079,9 +5079,9 @@ __metadata:
   linkType: hard
 
 "basic-ftp@npm:^6.2.4":
-  version: 6.2.6
-  resolution: "basic-ftp@npm:6.2.6"
-  checksum: 10c0/4a31db32ba19a93d87e56150084ac5405815f0311f6a4b2cfbfea178da01c4f534860ec1f037958297ef1b527e3b1e26bf60c1e473e6b9518402a5419dc531a6
+  version: 6.2.7
+  resolution: "basic-ftp@npm:6.2.7"
+  checksum: 10c0/513889f8bd828460d9dd772021d5781cc3a69f57889b11ff5ad5e83b502760be1bc29a30abbe6d72938bad8651ea83cff4aab1a57a49f4242d433b72dd057a8f
   languageName: node
   linkType: hard
 
