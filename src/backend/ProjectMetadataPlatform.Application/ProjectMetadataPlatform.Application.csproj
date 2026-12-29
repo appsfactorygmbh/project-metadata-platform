@@ -15,15 +15,15 @@
     <ItemGroup>
         <PackageReference
             Include="Microsoft.AspNetCore.Authentication.JwtBearer"
-            Version="10.0.15"
+            Version="10.0.16"
         />
         <PackageReference Include="Microsoft.AspNetCore.Http" Version="2.3.*" />
         <PackageReference
             Include="Microsoft.Extensions.DependencyInjection.Abstractions"
             Version="11.0.*"
         />
-        <PackageReference Include="Microsoft.IdentityModel.Tokens" Version="8.25.*" />
-        <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.25.*" />
+        <PackageReference Include="Microsoft.IdentityModel.Tokens" Version="8.26.*" />
+        <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.26.*" />
         <PackageReference Include="System.Linq.Async" Version="7.0.*" />
     </ItemGroup>
     <ItemGroup>
